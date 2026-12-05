@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
-import { BARTER_ITEMS, ICONS } from "@/lib/game/constants";
+import { ICONS } from "@/lib/game/constants";
 import {
   completeBarterPhase,
   getOwnedAmount,
   postBarterOffer,
   refundBarterOffer,
 } from "@/lib/game/engine";
+import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
@@ -40,7 +41,11 @@ export function BarterPhase({
   colorFor?: (item: string) => string | undefined;
 }) {
   const resolveColor = itemColorResolver(colorFor);
-  const items = BARTER_ITEMS as readonly string[];
+  const items = [
+    "Gold",
+    ...unlockedResources(game.difficulty, game.currentRound),
+    ...unlockedProducts(game.difficulty, game.currentRound),
+  ];
   const [offerItem, setOfferItem] = useState<string>("Hemp");
   const [offerAmount, setOfferAmount] = useState(1);
   const [requestItem, setRequestItem] = useState<string>("Gold");

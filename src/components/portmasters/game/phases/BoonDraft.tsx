@@ -34,7 +34,7 @@ export function BoonDraft({
           🧭 Boon Locked In
         </div>
         <p className="text-sm text-muted-foreground mb-5">
-          The voyage begins once every captain has chosen.
+          The round begins once every captain has chosen.
         </p>
         <ReadyBar
           ready={phaseSync.ready}
@@ -74,8 +74,8 @@ export function BoonDraft({
           onClick={() => act((g, l) => swapBoonChoices(g, l))}
         >
           {game.boonSwapUsed
-            ? "✅ Boons Swapped This Voyage"
-            : "🔄 Swap Boons (10💰, 1 use/voyage)"}
+            ? "✅ Boons Swapped This Round"
+            : "🔄 Swap Boons (10💰, 1 use/round)"}
         </Button>
       </div>
       <motion.div

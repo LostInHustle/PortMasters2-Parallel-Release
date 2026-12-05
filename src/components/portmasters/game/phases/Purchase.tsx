@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { PRODUCTS, RESOURCES } from "@/lib/game/constants";
 import {
   completePhase1,
   explainCardPrice,
@@ -9,6 +8,7 @@ import {
   getCardFinalCost,
   purchaseCard,
 } from "@/lib/game/engine";
+import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
@@ -34,13 +34,17 @@ function MarketPriceReference({
   game: GameState;
   colorFor: (item: string) => string | undefined;
 }) {
+  const visibleItems = [
+    ...unlockedResources(game.difficulty, game.currentRound),
+    ...unlockedProducts(game.difficulty, game.currentRound),
+  ];
   return (
     <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] px-3.5 py-2.5 mb-3.5">
       <div className="text-[10px] font-semibold tracking-wide text-muted-foreground/80 mb-1.5">
         ━━ MARKET PRICE REFERENCE (hover for details) ━━
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {[...RESOURCES, ...PRODUCTS].map((item) => (
+        {visibleItems.map((item) => (
           <Term
             key={item}
             term={item}

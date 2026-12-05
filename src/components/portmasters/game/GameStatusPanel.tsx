@@ -276,7 +276,8 @@ export function GameStatusPanel({
               <Row
                 label={
                   <Term term="Wages">
-                    👥 Wages{nW > 0 ? ` (${nW} workers)` : ""}
+                    👥 Wages
+                    {nW > 0 ? ` (${nW} artisan${nW === 1 ? "" : "s"})` : ""}
                   </Term>
                 }
               >

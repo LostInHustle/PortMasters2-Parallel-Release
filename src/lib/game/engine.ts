@@ -67,6 +67,7 @@ export {
   calcVAT,
   explainCardPrice,
   explainExpectedPrice,
+  explainOrderTransportCost,
   explainTransportCost,
   explainVAT,
   getCardFinalCost,
@@ -93,8 +94,10 @@ export {
   claimWordOnTheDocksReward,
   completeOrder,
   isGuaranteedOrder,
+  previewOrder,
   purchaseIntel,
   startPhase2,
+  type OrderPreview,
 } from "./engine/orders";
 
 // ========== Bartering ==========
@@ -131,7 +134,12 @@ export {
 } from "./engine/boons";
 
 // ========== Pirates and escorts ==========
-export { hireEscort, resolvePirateAttack } from "./engine/pirates";
+export {
+  calcEscortCost,
+  calcPirateChance,
+  hireEscort,
+  resolvePirateAttack,
+} from "./engine/pirates";
 
 // ========== Cross captain Gold: loans, backing, convoy ventures ==========
 export {

@@ -87,7 +87,15 @@ export function Pill({
   className,
 }: {
   children: React.ReactNode;
-  tone?: "default" | "gold" | "sea" | "emerald" | "rose" | "amber";
+  tone?:
+    | "default"
+    | "gold"
+    | "sea"
+    | "emerald"
+    | "rose"
+    | "amber"
+    | "sky"
+    | "indigo";
   className?: string;
 }) {
   const tones: Record<string, string> = {
@@ -97,6 +105,8 @@ export function Pill({
     emerald: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
     rose: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
     amber: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+    sky: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+    indigo: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
   };
   return (
     <span

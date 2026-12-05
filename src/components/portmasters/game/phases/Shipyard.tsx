@@ -125,7 +125,7 @@ export function Shipyard({
             className="pm-grad-emerald text-white rounded-xl"
             onClick={() => phaseSync.markReady((g, l) => skipUpgrade(g, l))}
           >
-            ⏭️ Continue Voyage
+            ⏭️ Finish Round
           </Button>
         </div>
       )}
@@ -150,8 +150,8 @@ export function ModuleDraft({
       </p>
       {picks.length === 0 ? (
         <div className="text-center text-muted-foreground text-sm py-8">
-          You've already drafted your module choices for this voyage. New
-          options arrive next voyage.
+          You've already drafted your module choices for this round. New options
+          arrive next round.
         </div>
       ) : (
         <>
@@ -164,8 +164,8 @@ export function ModuleDraft({
               onClick={() => act((g, l) => swapModuleChoices(g, l))}
             >
               {game.moduleSwapUsed
-                ? "✅ Choices Swapped This Voyage"
-                : "🎲 Swap Choices (1 use/voyage)"}
+                ? "✅ Choices Swapped This Round"
+                : "🎲 Swap Choices (1 use/round)"}
             </Button>
           </div>
           <motion.div

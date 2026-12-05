@@ -9,15 +9,11 @@ import {
   RESOURCES,
 } from "@/lib/game/constants";
 import {
-  brokersFavorCommission,
-  calcTransportCost,
   callBrokersFavor,
   completeOrder,
   completePhase2,
-  explainTransportCost,
-  explainVAT,
   isGuaranteedOrder,
-  type PriceBreakdown,
+  previewOrder,
 } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
@@ -182,34 +178,11 @@ export function Orders({
             (r) => (game.inventory[r.type] || 0) >= r.required!,
           );
           const completed = game.completedOrders.includes(o.id);
-          const hasSilk = o.resources.some((r) =>
-            ["Silk", "Brocade", "Sachet", "Cotton Clothes"].includes(r.type),
-          );
-          const transport = calcTransportCost(game, o.totalItems, hasSilk);
-          const transportBreakdown = explainTransportCost(
-            game,
-            o.totalItems,
-            hasSilk,
-          );
-          let netProfit = o.reward - transport;
-          let totalVat = 0;
-          let vatBreakdown: PriceBreakdown | null = null;
-          if (o.isProductOrder) {
-            const product = o.resources[0].type;
-            vatBreakdown = explainVAT(
-              game,
-              product,
-              o.reward / o.resources[0].required!,
-            );
-            totalVat = vatBreakdown.final * o.resources[0].required!;
-            netProfit -= totalVat;
-          }
-          const brokerCommission = o.isBrokerFavor
-            ? brokersFavorCommission(o.reward)
-            : 0;
+          const preview = previewOrder(game, o);
           const brokerCommissionPct =
-            o.reward > 0 ? Math.round((brokerCommission / o.reward) * 100) : 0;
-          netProfit -= brokerCommission;
+            o.reward > 0
+              ? Math.round((preview.brokerCommission / o.reward) * 100)
+              : 0;
           const matchesIntel = isGuaranteedOrder(game, o.id);
           return (
             <div
@@ -284,36 +257,46 @@ export function Orders({
                 <div className="text-[11px] text-rose-600 dark:text-rose-400 mt-1.5">
                   <Term
                     content={
-                      <PriceBreakdownTooltip breakdown={transportBreakdown} />
+                      <PriceBreakdownTooltip
+                        breakdown={preview.transportBreakdown}
+                      />
                     }
                   >
-                    ⚓ Freight: {transport} Gold
+                    ⚓ Freight: {preview.transport} Gold
                   </Term>
                 </div>
                 <div
                   className={cn(
                     "text-[13px] font-semibold mt-0.5",
-                    netProfit >= 0
+                    preview.netProfit >= 0
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-rose-600 dark:text-rose-400",
                   )}
                 >
-                  💰 Reward: {o.reward} Gold 📊 Net: {netProfit} Gold
+                  💰 Reward: {preview.reward} Gold
+                  {preview.bonusLogs.length > 0 && (
+                    <span className="text-[10px] font-normal text-muted-foreground ml-1">
+                      (Base {o.reward})
+                    </span>
+                  )}{" "}
+                  📊 Net: {preview.netProfit} Gold
                 </div>
                 {o.isBrokerFavor && (
                   <div className="text-[10px] text-emerald-700 dark:text-emerald-300">
-                    🤝 Broker's cut ({brokerCommissionPct}%): {brokerCommission}{" "}
-                    Gold
+                    🤝 Broker's cut ({brokerCommissionPct}%):{" "}
+                    {preview.brokerCommission} Gold
                   </div>
                 )}
-                {o.isProductOrder && vatBreakdown && (
+                {o.isProductOrder && preview.vatBreakdown && (
                   <div className="text-[10px] text-muted-foreground">
                     <Term
                       content={
-                        <PriceBreakdownTooltip breakdown={vatBreakdown} />
+                        <PriceBreakdownTooltip
+                          breakdown={preview.vatBreakdown}
+                        />
                       }
                     >
-                      🧾 Est. VAT: {totalVat} Gold (per unit shown on hover)
+                      🧾 Est. VAT: {preview.vat} Gold (per unit shown on hover)
                     </Term>
                   </div>
                 )}
@@ -330,7 +313,9 @@ export function Orders({
                   disabled={!canComplete || completed}
                   onClick={() => act((g, l) => completeOrder(g, o.id, l))}
                 >
-                  {completed ? "✅ Completed" : `🤝 Trade (Net ${netProfit}💰)`}
+                  {completed
+                    ? "✅ Completed"
+                    : `🤝 Trade (Net ${preview.netProfit}💰)`}
                 </Button>
               </div>
             </div>

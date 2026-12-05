@@ -24,8 +24,9 @@ import {
   RECIPES,
   RESOURCES,
   WAGES,
+  workerType,
 } from "../constants";
-import type { GameState, ResourceCard } from "../types";
+import type { GameState, OrderCard, ResourceCard } from "../types";
 import { hasModule } from "./core";
 
 export type PriceStep = { label: string; delta: number };
@@ -136,6 +137,50 @@ export function explainTransportCost(
   return { base, steps, final: Math.max(0, cost) };
 }
 
+const SILK_ORDER_ITEMS = new Set<string>([
+  "Silk",
+  "Brocade",
+  "Sachet",
+  "Cotton Clothes",
+]);
+
+const FLEET_TREASURES_ITEMS = new Set<string>(["Foreign Balm", "Pearl String"]);
+
+export function orderHasSilk(order: OrderCard): boolean {
+  return order.resources.some((r) => SILK_ORDER_ITEMS.has(r.type));
+}
+
+export function fleetOfTreasuresDiscount(
+  state: GameState,
+  order: OrderCard,
+): number {
+  if (!hasModule(state, "fleet_of_treasures")) return 0;
+  return (
+    order.resources
+      .filter((r) => FLEET_TREASURES_ITEMS.has(r.type))
+      .reduce((sum, r) => sum + (r.required ?? 0), 0) * 3
+  );
+}
+
+export function explainOrderTransportCost(
+  state: GameState,
+  order: OrderCard,
+): PriceBreakdown {
+  const bd = explainTransportCost(state, order.totalItems, orderHasSilk(order));
+  const rawDiscount = fleetOfTreasuresDiscount(state, order);
+  if (rawDiscount > 0) {
+    const next = Math.max(0, bd.final - rawDiscount);
+    if (next !== bd.final) {
+      bd.steps.push({
+        label: "Fleet of Treasures module (−3g/Tier 2 good)",
+        delta: next - bd.final,
+      });
+      bd.final = next;
+    }
+  }
+  return bd;
+}
+
 // ========== Taxes ==========
 export function calcVAT(
   state: GameState,
@@ -179,7 +224,7 @@ export function explainVAT(
   const steps: PriceStep[] = [
     { label: "Average material cost", delta: -matCost },
     {
-      label: `${recipe.worker_type === "weaver" ? "Weaver" : recipe.worker_type === "master" ? "Master Weaver" : "Sachet Maker"} wage`,
+      label: `${workerType(recipe.worker_type)?.label ?? recipe.worker_type} wage`,
       delta: -workerCost,
     },
   ];
@@ -203,6 +248,13 @@ export function explainVAT(
     vat = next;
   }
   return { base: sellingPrice, steps, final: vat };
+}
+
+export function calcIncomeTaxRate(state: GameState): number {
+  let rate = state.modifierFlags.income_tax_override || 0.1;
+  if (hasModule(state, "smugglers_hold")) rate *= 1.2;
+  if (hasModule(state, "tax_evasion")) rate *= 0.5;
+  return rate;
 }
 
 export function calcIncomeTax(state: GameState, preTax: number): number {
@@ -328,6 +380,22 @@ export function explainExpectedPrice(
       modifiers.push(
         `${boonNameForModifierKey("hemp_price_reduction")} (−${state.modifierFlags.hemp_price_reduction}g/unit)`,
       );
+    }
+    if (
+      (itemType === "Porcelain Clay" || itemType === "Copper Ore") &&
+      hasModule(state, "kiln_cellar")
+    ) {
+      min = Math.max(0, min - 2);
+      max = Math.max(0, max - 2);
+      modifiers.push("Kiln Cellar module (−2g/unit)");
+    }
+    if (
+      (itemType === "Spices" || itemType === "Pearls") &&
+      hasModule(state, "foreign_quarter_pass")
+    ) {
+      min = Math.max(0, min - 3);
+      max = Math.max(0, max - 3);
+      modifiers.push("Foreign Quarter Pass module (−3g/unit)");
     }
     if (hasModule(state, "smugglers_hold")) {
       min = Math.floor(min * 0.85);

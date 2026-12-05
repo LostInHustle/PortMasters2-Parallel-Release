@@ -55,6 +55,8 @@ import {
   RefreshCw,
   Gift,
   ShieldCheck,
+  Zap,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, normalizeRoomName } from "@/lib/utils";
@@ -65,6 +67,16 @@ import {
   type CaptainLegacySummary,
 } from "@/lib/game/legacy";
 import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
+import { type QuickMatchPreference } from "@/lib/quickMatch";
+
+const WATERS_STYLE: Record<
+  Difficulty,
+  { grad: string; pill: "sea" | "sky" | "indigo" }
+> = {
+  fair_winds: { grad: "pm-grad-primary", pill: "sea" },
+  open_waters: { grad: "pm-grad-ocean", pill: "sky" },
+  monsoon: { grad: "pm-grad-storm", pill: "indigo" },
+};
 
 export function Lobby({
   me,
@@ -104,6 +116,52 @@ export function Lobby({
   const [chatTab, setChatTab] = useState<"harbor" | "direct">("harbor");
   const [lobbyMessages, setLobbyMessages] = useState<ChatMessage[]>([]);
   const [lobbyLoading, setLobbyLoading] = useState(true);
+
+  // Quick Start Match queue state ([MANIFEST 17]).
+  const [quickPref, setQuickPref] = useState<QuickMatchPreference>("any");
+  const [quickQueued, setQuickQueued] = useState(false);
+  const [quickWaitingCount, setQuickWaitingCount] = useState(0);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onLobby = (data: { waitingCount?: number }) => {
+      if (typeof data?.waitingCount === "number") {
+        setQuickWaitingCount(data.waitingCount);
+      }
+    };
+    const onStatus = (data: {
+      queued?: boolean;
+      preference?: QuickMatchPreference | null;
+      waitingCount?: number;
+    }) => {
+      setQuickQueued(Boolean(data?.queued));
+      if (data?.queued && data.preference) setQuickPref(data.preference);
+      if (typeof data?.waitingCount === "number") {
+        setQuickWaitingCount(data.waitingCount);
+      }
+    };
+    const onMatched = (data: { room?: RoomSummary }) => {
+      setQuickQueued(false);
+      if (data?.room) onEnterRoom(data.room);
+    };
+    const onQuickError = (data: { error?: string }) => {
+      setQuickQueued(false);
+      toast.error("Quick Start failed", {
+        description: data?.error ?? "Please try again.",
+      });
+    };
+    socket.on("quickmatch:lobby", onLobby);
+    socket.on("quickmatch:status", onStatus);
+    socket.on("quickmatch:matched", onMatched);
+    socket.on("quickmatch:error", onQuickError);
+    if (authed) socket.emit("quickmatch:sync");
+    return () => {
+      socket.off("quickmatch:lobby", onLobby);
+      socket.off("quickmatch:status", onStatus);
+      socket.off("quickmatch:matched", onMatched);
+      socket.off("quickmatch:error", onQuickError);
+    };
+  }, [socket, authed, onEnterRoom]);
 
   const refreshRooms = useCallback(async () => {
     setLoadingRooms(true);
@@ -233,6 +291,7 @@ export function Lobby({
 
   async function createRoom() {
     if (!newName.trim()) return;
+    socket?.emit("quickmatch:cancel");
     setBusy(true);
     setError(null);
     try {
@@ -255,6 +314,7 @@ export function Lobby({
       setError("Room codes are 6 characters.");
       return;
     }
+    socket?.emit("quickmatch:cancel");
     setBusy(true);
     setError(null);
     try {
@@ -269,6 +329,7 @@ export function Lobby({
   }
 
   async function enterRoom(room: RoomSummary) {
+    socket?.emit("quickmatch:cancel");
     setJoining(room.id);
     try {
       // Ensure membership (idempotent) then enter.
@@ -279,6 +340,18 @@ export function Lobby({
     } finally {
       setJoining(null);
     }
+  }
+
+  function startQuickMatch() {
+    if (!socket || !connected || !authed) return;
+    setError(null);
+    setQuickQueued(true);
+    socket.emit("quickmatch:join", { preference: quickPref });
+  }
+
+  function cancelQuickMatch() {
+    setQuickQueued(false);
+    socket?.emit("quickmatch:cancel");
   }
 
   async function openDm(user: PublicUser) {
@@ -430,10 +503,76 @@ export function Lobby({
               }
             />
 
+            {/* Quick Start Match ([MANIFEST 17]) */}
+            <div className="mt-3.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
+                      <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      Quick Start Match
+                    </span>
+                    {quickWaitingCount > 0 && (
+                      <Pill tone="gold">
+                        {quickWaitingCount}{" "}
+                        {quickWaitingCount === 1
+                          ? "captain waiting"
+                          : "captains waiting"}
+                      </Pill>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {quickQueued
+                      ? "Searching for an open harbor or another solo captain…"
+                      : "Join an open harbor or match automatically with the next solo captain."}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <select
+                    aria-label="Quick Start waters preference"
+                    value={quickPref}
+                    disabled={quickQueued}
+                    onChange={(e) =>
+                      setQuickPref(e.target.value as QuickMatchPreference)
+                    }
+                    className="h-9 rounded-lg border border-amber-500/20 bg-background/85 px-2.5 text-xs dark:border-amber-400/20 disabled:opacity-60"
+                  >
+                    <option value="any">Any waters</option>
+                    {DIFFICULTY_ORDER.map((key) => (
+                      <option key={key} value={key}>
+                        {DIFFICULTIES[key].icon} {DIFFICULTIES[key].badge}
+                      </option>
+                    ))}
+                  </select>
+                  {quickQueued ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={cancelQuickMatch}
+                      className="h-9 rounded-lg border-rose-500/30 text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
+                    >
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Searching · <X className="ml-1 h-3.5 w-3.5" /> Cancel
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={startQuickMatch}
+                      disabled={!connected || !authed}
+                      className="pm-grad-gold h-9 rounded-lg font-semibold text-amber-950 shadow-sm hover:opacity-95"
+                    >
+                      <Zap className="mr-1 h-3.5 w-3.5" /> Quick Start
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Create */}
-            <div className="mt-3.5 mb-3.5 rounded-xl bg-black/[0.03] p-3.5 dark:bg-white/[0.04]">
+            <div className="mt-3 mb-3.5 rounded-xl border border-emerald-500/15 bg-emerald-500/[0.035] p-3.5 dark:bg-emerald-500/[0.05]">
               <div className="mb-2.5 flex items-center gap-2">
-                <Plus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 <span className="text-sm font-medium">Chart a new harbor</span>
               </div>
               <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_auto_auto]">
@@ -463,7 +602,7 @@ export function Lobby({
                 <Button
                   onClick={createRoom}
                   disabled={busy || !newName.trim()}
-                  className="pm-grad-primary h-10 rounded-lg text-white"
+                  className="pm-grad-emerald h-10 rounded-lg text-white hover:opacity-95"
                 >
                   {busy ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -492,7 +631,10 @@ export function Lobby({
                         {active && (
                           <motion.span
                             layoutId="difficultyThumb"
-                            className="pm-grad-primary absolute inset-0 rounded-full"
+                            className={cn(
+                              WATERS_STYLE[key].grad,
+                              "absolute inset-0 rounded-full shadow-xs",
+                            )}
                             transition={{
                               type: "spring",
                               stiffness: 380,
@@ -605,7 +747,7 @@ export function Lobby({
                           <span className="truncate font-medium">
                             {normalizeRoomName(room.name)}
                           </span>
-                          <Pill tone="sea">
+                          <Pill tone={WATERS_STYLE[room.difficulty].pill}>
                             {roomTide.icon} {roomTide.badge}
                           </Pill>
                           {room.host.id === me.id && (

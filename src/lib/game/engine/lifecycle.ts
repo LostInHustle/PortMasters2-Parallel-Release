@@ -27,7 +27,7 @@ import { startBoonDrafting } from "./boons";
 import { completePhase1, startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
 import { resolvePirateAttack } from "./pirates";
-import { calcIncomeTax } from "./pricing";
+import { calcIncomeTax, calcIncomeTaxRate } from "./pricing";
 import { payMaintenance, payWages, processProduction } from "./workers";
 
 function endRound(state: GameState, logs: string[]) {
@@ -45,8 +45,11 @@ function endRound(state: GameState, logs: string[]) {
   if (tax > 0) {
     state.money -= tax;
     state.incomeTaxPaid += tax;
-    const rate = (state.modifierFlags.income_tax_override || 0.1) * 100;
-    logs.push(`🏛️ Income Tax Paid (${rate.toFixed(0)}%): ${tax} Gold`);
+    const rawPct = Math.round(calcIncomeTaxRate(state) * 1000) / 10;
+    const rateLabel = Number.isInteger(rawPct)
+      ? rawPct.toFixed(0)
+      : rawPct.toFixed(1);
+    logs.push(`🏛️ Income Tax Paid (${rateLabel}%): ${tax} Gold`);
   } else logs.push("🏛️ No profit, no income tax due");
   if (state.vatPaid > 0)
     logs.push(`🧾 VAT Paid this round: ${state.vatPaid} Gold`);
@@ -84,7 +87,7 @@ export function completePhase2(state: GameState, logs: string[]) {
 
 function startPhase3(state: GameState, logs: string[]) {
   state.phase = 3;
-  logs.push("\n👥=== Processing Worker Production ===");
+  logs.push("\n👥=== Processing Artisan Production ===");
   processProduction(state, logs);
 }
 
@@ -99,7 +102,7 @@ function startPhase3(state: GameState, logs: string[]) {
 // only maintenance waited for a click, since that split left no room for
 // a captain to react before wages alone could force a bankruptcy.
 export function finishSettlement(state: GameState, logs: string[]) {
-  logs.push("\n💰=== Paying Worker Wages ===");
+  logs.push("\n💰=== Paying Artisan Wages ===");
   const wageResult = payWages(state, logs);
   if (wageResult === "bankruptcy") {
     state.gameOver = true;

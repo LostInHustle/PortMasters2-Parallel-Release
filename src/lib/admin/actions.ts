@@ -12,7 +12,10 @@
 // the room, not what makes the ban real.
 // =====================================================================
 import { timingSafeEqual } from "crypto";
+import { hashPassword } from "../auth";
 import { db } from "../db";
+import { xpRequiredForLevel } from "../game/legacy";
+import { hueFromString } from "../publicUser";
 import { leaveRoomForUser, roomIdsForUser, roomMemberIds } from "../rooms";
 import { realtimeModeration } from "./bridge";
 import {
@@ -26,6 +29,12 @@ import {
   type ModerationAction,
   type Role,
 } from "./rules";
+import {
+  buildExportedUserRecord,
+  USER_EXPORT_VERSION,
+  validateUserImportPayload,
+  type UserDataExport,
+} from "./transfer";
 
 // Thrown for anything the caller did wrong (bad target, forbidden action),
 // carrying the HTTP status the route should answer with. Real failures
@@ -434,4 +443,230 @@ export async function clearModerationLog(actor: Actor): Promise<number> {
     `removed ${count} ${count === 1 ? "entry" : "entries"}`,
   );
   return count;
+}
+
+// ========== Exporting & importing all user data ==========
+
+export type ImportUsersOutcome = {
+  imported: number;
+  created: number;
+  updated: number;
+};
+
+export async function exportAllUsers(): Promise<UserDataExport> {
+  const rows = await db.user.findMany({
+    orderBy: { createdAt: "asc" },
+    include: {
+      legacy: true,
+      merits: {
+        select: { meritId: true },
+        orderBy: { earnedAt: "asc" },
+      },
+    },
+  });
+  return {
+    version: USER_EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    users: rows.map(buildExportedUserRecord),
+  };
+}
+
+export async function importUsersData(
+  actor: Actor & { username: string },
+  payload: unknown,
+): Promise<ImportUsersOutcome> {
+  if (actor.role !== "admin") {
+    throw new ModerationError(403, "Only the admin can do that.");
+  }
+  const validated = validateUserImportPayload(payload);
+  if (!validated.ok) {
+    throw new ModerationError(400, validated.error);
+  }
+
+  for (const u of validated.users) {
+    if (u.role === "admin" && u.username !== actor.username) {
+      throw new ModerationError(
+        400,
+        `Account '${u.username}' cannot hold the admin role while '${actor.username}' is the admin.`,
+      );
+    }
+    if (u.username === actor.username) {
+      if (u.role !== undefined && u.role !== "admin") {
+        throw new ModerationError(
+          400,
+          "You cannot remove the admin role from your own account during import.",
+        );
+      }
+      if (u.bannedAt) {
+        throw new ModerationError(
+          400,
+          "You cannot ban your own admin account during import.",
+        );
+      }
+    }
+  }
+
+  // Hash any plaintext passwords up front so SQLite does not hold a write lock
+  // across scrypt work.
+  const prepared = validated.users.map((u) => ({
+    ...u,
+    resolvedHash: u.passwordHash ?? hashPassword(u.password!),
+    resolvedXP: xpRequiredForLevel(u.renownLevel),
+  }));
+
+  function legacyCreateData(userId: string, u: (typeof prepared)[number]) {
+    return {
+      userId,
+      renownLevel: u.renownLevel,
+      renownXP: u.resolvedXP,
+      voyagesCompleted: u.voyagesCompleted ?? 0,
+      seaMasterCrowns: u.seaMasterCrowns ?? 0,
+      bestScore: u.bestScore ?? 0,
+      consecutiveSolventVoyages: u.consecutiveSolventVoyages ?? 0,
+      statsByDifficulty: JSON.stringify(u.statsByDifficulty ?? {}),
+      checkInCount: u.checkInCount ?? 0,
+      lastCheckInDate: u.lastCheckInDate ?? null,
+    };
+  }
+
+  let created = 0;
+  let updated = 0;
+  const newlyBanned: {
+    id: string;
+    displayName: string;
+    banReason: string | null;
+  }[] = [];
+
+  await db.$transaction(async (tx) => {
+    for (const u of prepared) {
+      const existing = await tx.user.findUnique({
+        where: { username: u.username },
+        include: { legacy: true },
+      });
+
+      if (!existing) {
+        const createdUser = await tx.user.create({
+          data: {
+            username: u.username,
+            displayName: u.displayName,
+            passwordHash: u.resolvedHash,
+            avatarHue: u.avatarHue ?? hueFromString(u.username),
+            role: u.role ?? "player",
+            bannedAt: u.bannedAt ? new Date(u.bannedAt) : null,
+            banReason: u.bannedAt ? (u.banReason ?? null) : null,
+            ...(u.createdAt ? { createdAt: new Date(u.createdAt) } : {}),
+          },
+        });
+        await tx.captainLegacy.create({
+          data: legacyCreateData(createdUser.id, u),
+        });
+        if (u.meritIds?.length) {
+          for (const meritId of u.meritIds) {
+            await tx.captainMerit.create({
+              data: { userId: createdUser.id, meritId },
+            });
+          }
+        }
+        created++;
+      } else {
+        const nextBannedAt =
+          u.bannedAt !== undefined
+            ? u.bannedAt
+              ? new Date(u.bannedAt)
+              : null
+            : existing.bannedAt;
+        const nextBanReason =
+          u.bannedAt !== undefined
+            ? u.bannedAt
+              ? (u.banReason ?? null)
+              : null
+            : existing.banReason;
+        const nextRole = u.role ?? normalizeRole(existing.role);
+
+        await tx.user.update({
+          where: { id: existing.id },
+          data: {
+            displayName: u.displayName,
+            passwordHash: u.resolvedHash,
+            avatarHue: u.avatarHue ?? existing.avatarHue,
+            role: nextRole,
+            bannedAt: nextBannedAt,
+            banReason: nextBanReason,
+          },
+        });
+
+        const prior = existing.legacy;
+        await tx.captainLegacy.upsert({
+          where: { userId: existing.id },
+          create: legacyCreateData(existing.id, u),
+          update: {
+            renownLevel: u.renownLevel,
+            renownXP: u.resolvedXP,
+            voyagesCompleted:
+              u.voyagesCompleted ?? prior?.voyagesCompleted ?? 0,
+            seaMasterCrowns: u.seaMasterCrowns ?? prior?.seaMasterCrowns ?? 0,
+            bestScore: u.bestScore ?? prior?.bestScore ?? 0,
+            consecutiveSolventVoyages:
+              u.consecutiveSolventVoyages ??
+              prior?.consecutiveSolventVoyages ??
+              0,
+            statsByDifficulty:
+              u.statsByDifficulty !== undefined
+                ? JSON.stringify(u.statsByDifficulty)
+                : (prior?.statsByDifficulty ?? "{}"),
+            checkInCount: u.checkInCount ?? prior?.checkInCount ?? 0,
+            lastCheckInDate:
+              u.lastCheckInDate !== undefined
+                ? u.lastCheckInDate
+                : (prior?.lastCheckInDate ?? null),
+          },
+        });
+
+        if (u.meritIds !== undefined) {
+          await tx.captainMerit.deleteMany({
+            where:
+              u.meritIds.length > 0
+                ? { userId: existing.id, meritId: { notIn: u.meritIds } }
+                : { userId: existing.id },
+          });
+          for (const meritId of u.meritIds) {
+            await tx.captainMerit.upsert({
+              where: { userId_meritId: { userId: existing.id, meritId } },
+              create: { userId: existing.id, meritId },
+              update: {},
+            });
+          }
+        }
+
+        if (nextBannedAt) {
+          newlyBanned.push({
+            id: existing.id,
+            displayName: u.displayName,
+            banReason: nextBanReason,
+          });
+        }
+        updated++;
+      }
+    }
+
+    await tx.moderationLog.create({
+      data: {
+        actorId: actor.id,
+        actorName: actor.displayName,
+        action: "import_users",
+        targetId: actor.id,
+        targetName: actor.displayName,
+        reason: `imported ${prepared.length} ${prepared.length === 1 ? "account" : "accounts"} (${created} created, ${updated} updated)`,
+      },
+    });
+  });
+
+  for (const b of newlyBanned) {
+    await forceOffline(
+      b.id,
+      `${b.displayName} was banned from the harbor. Reason: ${b.banReason ?? "none given"}`,
+    );
+  }
+
+  return { imported: prepared.length, created, updated };
 }

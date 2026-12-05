@@ -263,7 +263,7 @@ export function WorkerMgmt({
       )}
 
       <div className="rounded-xl bg-amber-500/[0.05] border border-teal-500/15 p-4 mb-4">
-        <h3 className="text-center font-semibold mb-2">🔨 Hire Workers</h3>
+        <h3 className="text-center font-semibold mb-2">🔨 Hire Artisans</h3>
         <div className="text-xs space-y-1 mb-3">
           {roster.map((r) => (
             <div key={r.id} className={artisanTint(r.id)}>
@@ -281,7 +281,7 @@ export function WorkerMgmt({
                 .join(" or ")}
               ,{" "}
               <span className="text-orange-600 dark:text-orange-400">
-                {WAGES[r.id]} Gold/round
+                {r.cost} Gold/round
               </span>
             </div>
           ))}
@@ -312,7 +312,7 @@ export function WorkerMgmt({
       {nW > 0 ? (
         <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
           <h3 className="text-center font-semibold mb-2">
-            👥 Worker Status & Tasks
+            👥 Artisan Status & Tasks
           </h3>
           {roster.map((r) => (
             <WorkerList

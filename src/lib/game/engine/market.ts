@@ -283,6 +283,7 @@ export function purchaseCard(state: GameState, cardId: number, logs: string[]) {
   }
   state.money -= cost;
   state.roundCosts += cost;
+  state.materialCosts += cost;
   state.totalCosts += cost;
   // Routed through addOwnedAmount rather than writing state.inventory
   // directly. This was the one unguarded `+=` in the engine, so buying a good

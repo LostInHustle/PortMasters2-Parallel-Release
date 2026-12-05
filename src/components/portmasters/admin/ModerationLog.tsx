@@ -26,6 +26,7 @@ const VERB: Record<LoggedAction, string> = {
   demote: "removed the moderator badge from",
   claim: "took the admin seat",
   clear_log: "cleared the moderation log",
+  import_users: "imported user data",
 };
 
 const TONE: Record<LoggedAction, string> = {
@@ -36,13 +37,16 @@ const TONE: Record<LoggedAction, string> = {
   demote: "bg-zinc-400",
   claim: "bg-teal-500",
   clear_log: "bg-zinc-500",
+  import_users: "bg-sky-500",
 };
 
-// A claim and a log clear are the entries whose actor and target are the
-// same account, so naming the target again would only read as a stutter.
+// A claim, log clear, and user import are the entries whose actor and
+// target are the same account, so naming the target again would only read
+// as a stutter.
 const SELF_TARGETED: ReadonlySet<LoggedAction> = new Set([
   "claim",
   "clear_log",
+  "import_users",
 ]);
 
 function when(iso: string): string {

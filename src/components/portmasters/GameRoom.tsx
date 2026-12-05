@@ -948,8 +948,6 @@ export function GameRoom({
                 myLegacy={myLegacy}
                 onRestart={handleRestart}
                 onShowRumors={() => setRumorOpen(true)}
-                onShowGuide={() => setGuideOpen(true)}
-                onShowTips={() => setTipsOpen(true)}
                 onShowTutorial={() => setTutOpen(true)}
                 colorFor={colorFor}
               />

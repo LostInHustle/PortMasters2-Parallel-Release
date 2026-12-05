@@ -15,17 +15,7 @@ import {
 import type { GameState } from "../types";
 import { hasModule } from "./core";
 
-// Resolved once per round, right after production and before wages or
-// maintenance come due, so a hit here can be exactly what tips a captain
-// into needing a financial aid request. Personal luck, the same as the
-// Salvage Crane refund or the Tax Evasion audit elsewhere in the engine:
-// rolled client side, never a room wide checkpoint.
-export function resolvePirateAttack(state: GameState, logs: string[]) {
-  if (state.pirateAttackResolved) return;
-  state.pirateAttackResolved = true;
-  // [DIFFICULTY] Raid chance comes from the room's tier, stepping up past the
-  // midpoint on the harder tiers (see pirateChanceFor). A raid still takes
-  // every coin, so severity is unchanged; only the odds move.
+export function calcPirateChance(state: GameState): number {
   const base = pirateChanceFor(
     state.difficulty,
     state.currentRound,
@@ -39,7 +29,25 @@ export function resolvePirateAttack(state: GameState, logs: string[]) {
   if (state.modifierFlags.pirate_risk_discount)
     chance *= 1 - state.modifierFlags.pirate_risk_discount;
   if (hasModule(state, "persian_dome_compass")) chance *= 0.7;
-  if (Math.random() < chance) {
+  return chance;
+}
+
+export function calcEscortCost(state: GameState): number {
+  let escortRate = escortRateFor(state.difficulty);
+  if (state.modifierFlags.escort_discount)
+    escortRate *= 1 - state.modifierFlags.escort_discount;
+  return Math.floor(state.money * escortRate);
+}
+
+// Resolved once per round, right after production and before wages or
+// maintenance come due, so a hit here can be exactly what tips a captain
+// into needing a financial aid request. Personal luck, the same as the
+// Salvage Crane refund or the Tax Evasion audit elsewhere in the engine:
+// rolled client side, never a room wide checkpoint.
+export function resolvePirateAttack(state: GameState, logs: string[]) {
+  if (state.pirateAttackResolved) return;
+  state.pirateAttackResolved = true;
+  if (Math.random() < calcPirateChance(state)) {
     const lost = state.money;
     state.money = 0;
     logs.push(`🏴‍☠️ Pirates raided your hold! Lost all ${lost} Gold.`);
@@ -57,10 +65,7 @@ export function hireEscort(state: GameState, logs: string[]) {
     logs.push("❌ Too late, this round's waters are already resolved");
     return;
   }
-  let escortRate = escortRateFor(state.difficulty);
-  if (state.modifierFlags.escort_discount)
-    escortRate *= 1 - state.modifierFlags.escort_discount;
-  const cost = Math.floor(state.money * escortRate);
+  const cost = calcEscortCost(state);
   state.money -= cost;
   state.escortHired = true;
   state.pirateAttackResolved = true;

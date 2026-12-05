@@ -322,5 +322,27 @@ test("finalising with no pending pick changes nothing", () => {
   assertEqual(g.phase, 0, "and the phase should be left alone");
 });
 
+test("drafting offers Artisan's Inspiration when only Charter artisans are hired", () => {
+  let sawInspiration = false;
+  for (let i = 0; i < 60 && !sawInspiration; i++) {
+    const g = createInitialGameState(0, 1, 0, "open_waters");
+    g.currentRound = 5;
+    g.workers.potter.push({
+      task: null,
+      progress: 0,
+      producedCount: 0,
+      isSkilled: false,
+    });
+    startBoonDrafting(g, []);
+    if (g.boonChoices.some((b) => b.id === "artisan_inspiration")) {
+      sawInspiration = true;
+    }
+  }
+  assert(
+    sawInspiration,
+    "Artisan's Inspiration should be eligible when only a Potter is hired",
+  );
+});
+
 const ok = summary();
 process.exit(ok ? 0 : 1);

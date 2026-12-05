@@ -247,7 +247,7 @@ export function ChatPanel({
                     className={cn(
                       "rounded-2xl px-3 py-1.5 text-[13px] leading-snug break-words",
                       mine
-                        ? "pm-grad-primary rounded-br-md text-white"
+                        ? "pm-grad-cerulean rounded-br-md text-white"
                         : "rounded-bl-md bg-black/5 dark:bg-white/10",
                     )}
                   >
@@ -310,7 +310,7 @@ export function ChatPanel({
             onClick={send}
             disabled={!input.trim() || sending}
             aria-label="Send message"
-            className="pm-grad-primary h-9 w-9 shrink-0 rounded-full text-white"
+            className="pm-grad-cerulean h-9 w-9 shrink-0 rounded-full text-white hover:opacity-95"
           >
             {sending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
