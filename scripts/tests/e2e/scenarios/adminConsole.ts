@@ -352,6 +352,128 @@ export async function run(baseUrl: string): Promise<void> {
     );
   });
 
+  await test("only the admin can export all user data and import valid user data", async () => {
+    assertEqual(
+      await statusOf(mod.get("/api/admin/users/export")),
+      403,
+      "a moderator cannot export users",
+    );
+    assertEqual(
+      await statusOf(
+        mod.post("/api/admin/users/import", { version: 1, users: [] }),
+      ),
+      403,
+      "a moderator cannot import users",
+    );
+
+    const exported = await admin.get<{
+      version: number;
+      exportedAt: string;
+      users: {
+        username: string;
+        displayName: string;
+        passwordHash: string;
+        renownLevel: number;
+        role: string;
+        renownXP?: unknown;
+      }[];
+    }>("/api/admin/users/export");
+    assertEqual(exported.version, 1, "export version 1");
+    assert(exported.users.length >= 2, "includes registered accounts");
+    const exportedAdmin = exported.users.find((u) => u.username === adminName);
+    assert(!!exportedAdmin, "export includes the admin account");
+    assert(
+      exportedAdmin!.passwordHash.includes(":"),
+      "export includes scrypt passwordHash",
+    );
+    assertEqual(
+      exportedAdmin!.renownXP,
+      undefined,
+      "export omits renownXP experience amount",
+    );
+
+    // Reject invalid import formats without changing anything.
+    assertEqual(
+      await statusOf(
+        admin.post("/api/admin/users/import", { version: 99, users: [] }),
+      ),
+      400,
+      "rejects unsupported version / empty users",
+    );
+    assertEqual(
+      await statusOf(
+        admin.post("/api/admin/users/import", {
+          version: 1,
+          users: [
+            {
+              username: "bad_hash_user",
+              displayName: "Bad Hash",
+              passwordHash: "not-valid",
+              renownLevel: 3,
+            },
+          ],
+        }),
+      ),
+      400,
+      "rejects invalid passwordHash format",
+    );
+    assertEqual(
+      await statusOf(
+        admin.post("/api/admin/users/import", {
+          version: 1,
+          users: [
+            {
+              username: "second_adm",
+              displayName: "Second Admin",
+              password: "testpass123",
+              role: "admin",
+              renownLevel: 2,
+            },
+          ],
+        }),
+      ),
+      400,
+      "rejects assigning admin role to another account",
+    );
+
+    const importedName = uniqueUsername("imp");
+    const outcome = await admin.post<{
+      imported: number;
+      created: number;
+      updated: number;
+    }>("/api/admin/users/import", {
+      version: 1,
+      users: [
+        ...exported.users,
+        {
+          username: importedName,
+          displayName: "Imported Captain",
+          password: "importedpass123",
+          renownLevel: 6,
+          renownXP: 42,
+        },
+      ],
+    });
+    assertEqual(outcome.created, 1, "created the new imported captain");
+    assertEqual(
+      outcome.updated,
+      exported.users.length,
+      "updated exported captains",
+    );
+
+    const importedClient = new TestClient(baseUrl);
+    await importedClient.login(importedName, "importedpass123");
+    const legacy = await importedClient.get<{
+      legacy: { renownLevel: number; renownXP: number };
+    }>("/api/legacy");
+    assertEqual(legacy.legacy.renownLevel, 6, "imported renownLevel preserved");
+    assertEqual(
+      legacy.legacy.renownXP,
+      1500,
+      "renownXP derived from renownLevel rather than external value",
+    );
+  });
+
   await test("the browser shows the console to the admin", async () => {
     const { context, page } = await openAuthedPage(baseUrl, admin);
     try {

@@ -19,6 +19,11 @@ import {
   type ModerationAction,
   type Role,
 } from "../../src/lib/admin/rules";
+import {
+  buildExportedUserRecord,
+  USER_EXPORT_VERSION,
+  validateUserImportPayload,
+} from "../../src/lib/admin/transfer";
 
 const admin = { id: "admin", role: "admin" as Role };
 const modA = { id: "modA", role: "moderator" as Role };
@@ -263,6 +268,267 @@ test("accounts are throttled independently and a success clears the slate", () =
   assert(t.check("b").allowed, "b is untouched");
   t.clear("a");
   assert(t.check("a").allowed, "a is clear after a correct key");
+});
+
+suite("user export and import format validation");
+
+const SAMPLE_HASH = `${"a".repeat(32)}:${"b".repeat(128)}`;
+
+function sampleUser(overrides: Record<string, unknown> = {}) {
+  return {
+    username: "captain_mei",
+    displayName: "Captain Mei",
+    passwordHash: SAMPLE_HASH,
+    avatarHue: 180,
+    role: "player",
+    bannedAt: null,
+    banReason: null,
+    createdAt: "2026-11-01T12:00:00.000Z",
+    renownLevel: 4,
+    voyagesCompleted: 3,
+    seaMasterCrowns: 1,
+    bestScore: 220,
+    consecutiveSolventVoyages: 2,
+    statsByDifficulty: { fair_winds: { crowns: 1, bestScore: 220 } },
+    checkInCount: 2,
+    lastCheckInDate: "2026-11-10",
+    meritIds: ["first_voyage", "first_crown"],
+    ...overrides,
+  };
+}
+
+test("buildExportedUserRecord includes credentials and renownLevel while omitting renownXP", () => {
+  const row = buildExportedUserRecord({
+    username: "sailor_one",
+    displayName: "Sailor One",
+    passwordHash: SAMPLE_HASH,
+    avatarHue: 90,
+    role: "moderator",
+    bannedAt: null,
+    banReason: null,
+    createdAt: new Date("2026-10-01T00:00:00.000Z"),
+    legacy: {
+      renownLevel: 6,
+      voyagesCompleted: 5,
+      seaMasterCrowns: 2,
+      bestScore: 310,
+      consecutiveSolventVoyages: 3,
+      statsByDifficulty: JSON.stringify({
+        open_waters: { crowns: 2, bestScore: 310 },
+      }),
+      checkInCount: 4,
+      lastCheckInDate: "2026-10-15",
+    },
+    merits: [
+      { meritId: "first_voyage" },
+      { meritId: "first_voyage" },
+      { meritId: "unknown_future_merit" },
+    ],
+  });
+  assertEqual(row.username, "sailor_one", "username kept");
+  assertEqual(row.displayName, "Sailor One", "displayName kept");
+  assertEqual(row.passwordHash, SAMPLE_HASH, "passwordHash kept");
+  assertEqual(row.renownLevel, 6, "renownLevel kept");
+  assert(!("renownXP" in row), "renownXP is omitted from exported records");
+  assertEqual(
+    row.meritIds.join(","),
+    "first_voyage",
+    "merits deduplicated and unknown entries filtered",
+  );
+});
+
+test("buildExportedUserRecord defaults missing legacy rows cleanly", () => {
+  const row = buildExportedUserRecord({
+    username: "fresh_sailor",
+    displayName: "Fresh Sailor",
+    passwordHash: SAMPLE_HASH,
+    avatarHue: 120,
+    role: "player",
+    bannedAt: null,
+    banReason: null,
+    createdAt: new Date("2026-10-01T00:00:00.000Z"),
+    legacy: null,
+    merits: [],
+  });
+  assertEqual(row.renownLevel, 1, "defaults to renownLevel 1");
+  assertEqual(row.meritIds.length, 0, "no merits");
+});
+
+test("validateUserImportPayload accepts exported payloads, plaintext passwords, and ignored renownXP", () => {
+  const roundTrip = validateUserImportPayload({
+    version: USER_EXPORT_VERSION,
+    exportedAt: "2026-12-04T21:40:00.000Z",
+    users: [sampleUser()],
+  });
+  assert(roundTrip.ok, "exported user round-trip is valid");
+
+  const withPlainAndIgnoredXP = validateUserImportPayload({
+    version: USER_EXPORT_VERSION,
+    users: [
+      {
+        username: "new_captain",
+        displayName: "New Captain",
+        password: "strong_password",
+        renownLevel: 5,
+        renownXP: 999999,
+      },
+    ],
+  });
+  assert(
+    withPlainAndIgnoredXP.ok,
+    "minimal user with plaintext password and ignored renownXP is valid",
+  );
+  if (withPlainAndIgnoredXP.ok) {
+    assertEqual(withPlainAndIgnoredXP.users[0].renownLevel, 5, "level kept");
+    assert(
+      !("renownXP" in withPlainAndIgnoredXP.users[0]),
+      "renownXP stripped from normalized output",
+    );
+  }
+});
+
+test("validateUserImportPayload rejects malformed envelopes and bad user records", () => {
+  const invalidPayloads: [string, unknown][] = [
+    ["null", null],
+    ["array instead of object", [sampleUser()]],
+    ["wrong version", { version: 2, users: [sampleUser()] }],
+    ["missing users", { version: 1 }],
+    ["empty users array", { version: 1, users: [] }],
+    [
+      "unknown top-level field",
+      { version: 1, users: [sampleUser()], extra: 1 },
+    ],
+    [
+      "unknown user field",
+      { version: 1, users: [sampleUser({ extraField: true })] },
+    ],
+    [
+      "bad username chars",
+      { version: 1, users: [sampleUser({ username: "bad user!" })] },
+    ],
+    ["short username", { version: 1, users: [sampleUser({ username: "ab" })] }],
+    [
+      "blank displayName",
+      { version: 1, users: [sampleUser({ displayName: "   " })] },
+    ],
+    [
+      "missing both password and passwordHash",
+      {
+        version: 1,
+        users: [
+          {
+            username: "no_pass",
+            displayName: "No Pass",
+            renownLevel: 2,
+          },
+        ],
+      },
+    ],
+    [
+      "both password and passwordHash provided",
+      {
+        version: 1,
+        users: [sampleUser({ password: "secret123" })],
+      },
+    ],
+    [
+      "malformed passwordHash",
+      { version: 1, users: [sampleUser({ passwordHash: "not-a-valid-hash" })] },
+    ],
+    [
+      "short plaintext password",
+      {
+        version: 1,
+        users: [
+          {
+            username: "short_pw",
+            displayName: "Short PW",
+            password: "123",
+            renownLevel: 1,
+          },
+        ],
+      },
+    ],
+    [
+      "renownLevel below 1",
+      { version: 1, users: [sampleUser({ renownLevel: 0 })] },
+    ],
+    [
+      "non-integer renownLevel",
+      { version: 1, users: [sampleUser({ renownLevel: 2.5 })] },
+    ],
+    [
+      "missing renownLevel",
+      {
+        version: 1,
+        users: [
+          {
+            username: "no_level",
+            displayName: "No Level",
+            passwordHash: SAMPLE_HASH,
+          },
+        ],
+      },
+    ],
+    ["invalid role", { version: 1, users: [sampleUser({ role: "owner" })] }],
+    [
+      "invalid meritId",
+      { version: 1, users: [sampleUser({ meritIds: ["made_up_merit"] })] },
+    ],
+    [
+      "invalid lastCheckInDate",
+      { version: 1, users: [sampleUser({ lastCheckInDate: "tomorrow" })] },
+    ],
+    [
+      "invalid checkInCount",
+      { version: 1, users: [sampleUser({ checkInCount: 7 })] },
+    ],
+    [
+      "banned admin",
+      {
+        version: 1,
+        users: [
+          sampleUser({
+            role: "admin",
+            bannedAt: "2026-12-01T00:00:00.000Z",
+            banReason: "nope",
+          }),
+        ],
+      },
+    ],
+    [
+      "banReason without bannedAt",
+      {
+        version: 1,
+        users: [sampleUser({ bannedAt: null, banReason: "leftover reason" })],
+      },
+    ],
+    [
+      "duplicate usernames",
+      {
+        version: 1,
+        users: [
+          sampleUser({ username: "dup_user" }),
+          sampleUser({ username: "dup_user", displayName: "Dup Two" }),
+        ],
+      },
+    ],
+    [
+      "multiple admins",
+      {
+        version: 1,
+        users: [
+          sampleUser({ username: "adm_one", role: "admin" }),
+          sampleUser({ username: "adm_two", role: "admin" }),
+        ],
+      },
+    ],
+  ];
+
+  for (const [label, payload] of invalidPayloads) {
+    const res = validateUserImportPayload(payload);
+    assert(!res.ok, `rejected ${label}`);
+  }
 });
 
 process.exit(summary() ? 0 : 1);

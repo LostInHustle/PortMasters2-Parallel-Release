@@ -6,6 +6,7 @@ import {
   Anchor,
   ArrowLeft,
   Ban,
+  Download,
   Loader2,
   LogOut,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   Trash2,
   Undo2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -36,6 +38,7 @@ import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
 import { PlayerActionDialog, type PendingAction } from "./PlayerActionDialog";
 import { BulkActionDialog } from "./BulkActionDialog";
+import { UserImportDialog } from "./UserImportDialog";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -77,6 +80,8 @@ export function AdminConsole({
     () => new Map(),
   );
   const [bulk, setBulk] = useState<BulkAction | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // A 403 from any console route means this account's authority changed
   // while the console was open; ask the server rather than guessing from
@@ -150,6 +155,34 @@ export function AdminConsole({
     void loadPlayers();
     void loadLog();
   }, [loadPlayers, loadLog]);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const data = await api.admin.exportUsers();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `portmasters-users-${data.exportedAt.slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(
+        `Exported ${data.users.length} ${data.users.length === 1 ? "account" : "accounts"}`,
+      );
+    } catch (err) {
+      toast.error("Could not export user data", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+      void recheckRole();
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const toggle = useCallback(
     (id: string) => {
@@ -259,18 +292,46 @@ export function AdminConsole({
                     : "You can ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="rounded-full"
-                onClick={refresh}
-                disabled={loadingPlayers}
-                title="Refresh"
-              >
-                <RefreshCw
-                  className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
-                />
-              </Button>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {me.role === "admin" && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-lg"
+                      onClick={handleExport}
+                      disabled={exporting}
+                    >
+                      {exporting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      Export users
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-lg"
+                      onClick={() => setImporting(true)}
+                    >
+                      <Upload className="h-3.5 w-3.5" /> Import users
+                    </Button>
+                  </>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={refresh}
+                  disabled={loadingPlayers}
+                  title="Refresh"
+                >
+                  <RefreshCw
+                    className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
+                  />
+                </Button>
+              </div>
             </div>
 
             <div className="relative mb-3">
@@ -448,6 +509,17 @@ export function AdminConsole({
           onDone={() => {
             setBulk(null);
             setSelected(new Map());
+            refresh();
+          }}
+          onForbidden={recheckRole}
+        />
+      )}
+
+      {importing && (
+        <UserImportDialog
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setImporting(false);
             refresh();
           }}
           onForbidden={recheckRole}

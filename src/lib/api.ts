@@ -8,8 +8,10 @@ import type { PublicUser } from "@/lib/publicUser";
 import type {
   AdminPlayer,
   BulkOutcome,
+  ImportUsersOutcome,
   ModerationLogEntry,
 } from "@/lib/admin/actions";
+import type { UserDataExport } from "@/lib/admin/transfer";
 import type { BulkAction, Role } from "@/lib/admin/rules";
 
 export type { PublicUser } from "@/lib/publicUser";
@@ -180,5 +182,8 @@ export const api = {
     log: () => jfetch<{ entries: ModerationLogEntry[] }>("/api/admin/log"),
     clearLog: () =>
       jfetch<{ removed: number }>("/api/admin/log", { method: "DELETE" }),
+    exportUsers: () => jfetch<UserDataExport>("/api/admin/users/export"),
+    importUsers: (payload: unknown) =>
+      post<ImportUsersOutcome>("/api/admin/users/import", payload),
   },
 };
