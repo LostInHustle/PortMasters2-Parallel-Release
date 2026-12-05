@@ -2,7 +2,7 @@
 
 This document is written for a player sitting down to actually play the game, not for a developer reading code. It explains each harbor system in plain language, tells you exactly where to look on screen, and walks through a specific set of steps you (and a friend, since most of these need two or more captains in the same harbor) can follow to confirm each one is really working while you play.
 
-Ten of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exist in the game right now, plus two additions outside that list: direct barter offers and the Harbor Office. Seven manifest entries are planned but not yet built, and one was dropped, so you will not find any of those eight if you go looking; that is expected and not a bug. The status list at the very bottom tells you exactly which is which, so check there first if you are ever unsure whether something should be visible yet.
+Eleven of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exist in the game right now, plus two additions outside that list: direct barter offers and the Harbor Office. Six manifest entries are planned but not yet built, and one was dropped, so you will not find any of those seven if you go looking; that is expected and not a bug. The status list at the very bottom tells you exactly which is which, so check there first if you are ever unsure whether something should be visible yet.
 
 ## Before you start: where to actually look
 
@@ -451,12 +451,13 @@ You need a way to send a request directly, since the game itself will never prod
 | Harbor Watch            | Everyone sees the "muted" tag; only the muted captain sees the disabled chat input           | A speaker icon on the Harbor Roster (host only), a "muted" tag on the roster row, and a disabled chat input for the muted captain                                                                                                               | Toggled by the host at any time; clears automatically when the host restarts the voyage                                                                    |
 | Colorblind Safe Palette | Entirely personal; nobody else in the room sees your choice                                  | A palette icon in the game room header, and every place a good's name is shown in color everywhere else                                                                                                                                         | Toggled at any time, remembered on your own device across rooms and sessions                                                                               |
 | Fleet Ticker            | Everyone in the room, identically                                                            | A slim strip directly under the header, always visible on every screen size                                                                                                                                                                     | Continuously, the moment there are at least two captains in the room                                                                                       |
+| Quick Start Match       | Individual solo captains queueing from the Lobby, then both matched captains once paired     | A **Quick Start Match** strip above "Chart a new harbor" in the Lobby with a waters filter and live waiting captain count                                                                                                                       | Searches open unstarted public harbors (up to 3 members, 1-captain hosts first) or matches two compatible queued solo captains into a new public room      |
 
 ---
 
 ## Status: what exists in the game right now versus what is still planned
 
-This document covers the ten manifest systems that exist in the game as of this writing, plus direct barter offers and the Harbor Office, which sit outside the manifest. Seven manifest entries are planned and one has been dropped, so please do not go looking for those eight; if you do not see something described here, it almost certainly just has not been built yet rather than being broken.
+This document covers the manifest systems that exist in the game as of this writing, plus direct barter offers and the Harbor Office, which sit outside the manifest. Six manifest entries are planned and one has been dropped, so please do not go looking for those seven; if you do not see something described here, it almost certainly just has not been built yet rather than being broken.
 
 The design source for all eighteen, with what each one does and why, now lives in [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) alongside this file. Where the two disagree, that file is right about intent and this one is right about what is actually playable.
 
@@ -472,19 +473,19 @@ The design source for all eighteen, with what each one does and why, now lives i
 8. Colorblind Safe Palette
 9. Fleet Ticker
 10. Ledger Integrity Pass
+11. Quick Start Match
 
 **Planned, not yet built:**
 
-11. Partial Sight
-12. Trading Houses
-13. House Rally
-14. Ages of the Ledger
-15. Captain's Rival
-16. Voyage Chronicle
-17. Quick Start Match
+12. Partial Sight
+13. Trading Houses
+14. House Rally
+15. Ages of the Ledger
+16. Captain's Rival
+17. Voyage Chronicle
 
 **Dropped, not pending:** Bilingual Harbor, which was entry 15 in the original manifest. English and Chinese localization was built in full and then removed at the project owner's request, so it is not outstanding work and should not be picked back up without a fresh decision.
 
-The manifest also recommends an order that is not this numeric one, since it sequences by dependency instead. Of what remains, Voyage Chronicle is the only one with no blocker at all. Quick Start Match needs an eligibility ruling first, and the other five each need either a dependency they build on or a design decision (a balance session, a banding numbers pass, a rollover cadence, or Partial Sight's trust threshold) answered first, all called out in the manifest's own open questions section.
+The manifest also recommends an order that is not this numeric one, since it sequences by dependency instead. Of what remains, Voyage Chronicle is the only one with no blocker at all. The other five each need either a dependency they build on or a design decision (a balance session, a banding numbers pass, a rollover cadence, or Partial Sight's trust threshold) answered first, all called out in the manifest's own open questions section.
 
-As each of the remaining seven gets built, this document should grow a matching section for it, written the same way: what it does in plain words, exactly what you will see on screen, and a step by step way to confirm it yourself while actually playing.
+As each of the remaining six gets built, this document should grow a matching section for it, written the same way: what it does in plain words, exactly what you will see on screen, and a step by step way to confirm it yourself while actually playing.

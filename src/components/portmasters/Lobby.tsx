@@ -55,6 +55,8 @@ import {
   RefreshCw,
   Gift,
   ShieldCheck,
+  Zap,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, normalizeRoomName } from "@/lib/utils";
@@ -65,6 +67,7 @@ import {
   type CaptainLegacySummary,
 } from "@/lib/game/legacy";
 import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
+import { type QuickMatchPreference } from "@/lib/quickMatch";
 
 export function Lobby({
   me,
@@ -104,6 +107,52 @@ export function Lobby({
   const [chatTab, setChatTab] = useState<"harbor" | "direct">("harbor");
   const [lobbyMessages, setLobbyMessages] = useState<ChatMessage[]>([]);
   const [lobbyLoading, setLobbyLoading] = useState(true);
+
+  // Quick Start Match queue state ([MANIFEST 17]).
+  const [quickPref, setQuickPref] = useState<QuickMatchPreference>("any");
+  const [quickQueued, setQuickQueued] = useState(false);
+  const [quickWaitingCount, setQuickWaitingCount] = useState(0);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onLobby = (data: { waitingCount?: number }) => {
+      if (typeof data?.waitingCount === "number") {
+        setQuickWaitingCount(data.waitingCount);
+      }
+    };
+    const onStatus = (data: {
+      queued?: boolean;
+      preference?: QuickMatchPreference | null;
+      waitingCount?: number;
+    }) => {
+      setQuickQueued(Boolean(data?.queued));
+      if (data?.queued && data.preference) setQuickPref(data.preference);
+      if (typeof data?.waitingCount === "number") {
+        setQuickWaitingCount(data.waitingCount);
+      }
+    };
+    const onMatched = (data: { room?: RoomSummary }) => {
+      setQuickQueued(false);
+      if (data?.room) onEnterRoom(data.room);
+    };
+    const onQuickError = (data: { error?: string }) => {
+      setQuickQueued(false);
+      toast.error("Quick Start failed", {
+        description: data?.error ?? "Please try again.",
+      });
+    };
+    socket.on("quickmatch:lobby", onLobby);
+    socket.on("quickmatch:status", onStatus);
+    socket.on("quickmatch:matched", onMatched);
+    socket.on("quickmatch:error", onQuickError);
+    if (authed) socket.emit("quickmatch:sync");
+    return () => {
+      socket.off("quickmatch:lobby", onLobby);
+      socket.off("quickmatch:status", onStatus);
+      socket.off("quickmatch:matched", onMatched);
+      socket.off("quickmatch:error", onQuickError);
+    };
+  }, [socket, authed, onEnterRoom]);
 
   const refreshRooms = useCallback(async () => {
     setLoadingRooms(true);
@@ -233,6 +282,7 @@ export function Lobby({
 
   async function createRoom() {
     if (!newName.trim()) return;
+    socket?.emit("quickmatch:cancel");
     setBusy(true);
     setError(null);
     try {
@@ -255,6 +305,7 @@ export function Lobby({
       setError("Room codes are 6 characters.");
       return;
     }
+    socket?.emit("quickmatch:cancel");
     setBusy(true);
     setError(null);
     try {
@@ -269,6 +320,7 @@ export function Lobby({
   }
 
   async function enterRoom(room: RoomSummary) {
+    socket?.emit("quickmatch:cancel");
     setJoining(room.id);
     try {
       // Ensure membership (idempotent) then enter.
@@ -279,6 +331,18 @@ export function Lobby({
     } finally {
       setJoining(null);
     }
+  }
+
+  function startQuickMatch() {
+    if (!socket || !connected || !authed) return;
+    setError(null);
+    setQuickQueued(true);
+    socket.emit("quickmatch:join", { preference: quickPref });
+  }
+
+  function cancelQuickMatch() {
+    setQuickQueued(false);
+    socket?.emit("quickmatch:cancel");
   }
 
   async function openDm(user: PublicUser) {
@@ -430,8 +494,74 @@ export function Lobby({
               }
             />
 
+            {/* Quick Start Match ([MANIFEST 17]) */}
+            <div className="mt-3.5 rounded-xl border border-teal-500/25 bg-teal-500/[0.06] p-3.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-teal-800 dark:text-teal-200">
+                      <Zap className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                      Quick Start Match
+                    </span>
+                    {quickWaitingCount > 0 && (
+                      <Pill tone="sea">
+                        {quickWaitingCount}{" "}
+                        {quickWaitingCount === 1
+                          ? "captain waiting"
+                          : "captains waiting"}
+                      </Pill>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {quickQueued
+                      ? "Searching for an open harbor or another solo captain…"
+                      : "Join an open harbor or match automatically with the next solo captain."}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <select
+                    aria-label="Quick Start waters preference"
+                    value={quickPref}
+                    disabled={quickQueued}
+                    onChange={(e) =>
+                      setQuickPref(e.target.value as QuickMatchPreference)
+                    }
+                    className="h-9 rounded-lg border border-black/10 bg-background/80 px-2.5 text-xs dark:border-white/15 disabled:opacity-60"
+                  >
+                    <option value="any">Any waters</option>
+                    {DIFFICULTY_ORDER.map((key) => (
+                      <option key={key} value={key}>
+                        {DIFFICULTIES[key].icon} {DIFFICULTIES[key].badge}
+                      </option>
+                    ))}
+                  </select>
+                  {quickQueued ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={cancelQuickMatch}
+                      className="h-9 rounded-lg border-rose-500/30 text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
+                    >
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Searching · <X className="ml-1 h-3.5 w-3.5" /> Cancel
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={startQuickMatch}
+                      disabled={!connected || !authed}
+                      className="pm-grad-primary h-9 rounded-lg text-white"
+                    >
+                      <Zap className="mr-1 h-3.5 w-3.5" /> Quick Start
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Create */}
-            <div className="mt-3.5 mb-3.5 rounded-xl bg-black/[0.03] p-3.5 dark:bg-white/[0.04]">
+            <div className="mt-3 mb-3.5 rounded-xl bg-black/[0.03] p-3.5 dark:bg-white/[0.04]">
               <div className="mb-2.5 flex items-center gap-2">
                 <Plus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                 <span className="text-sm font-medium">Chart a new harbor</span>

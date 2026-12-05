@@ -24,7 +24,7 @@ The "situation today" paragraphs describe the codebase as it stood when each ent
 | 14  | Harbor Watch            | IV. Trust and safety                  | light                                                   | Shipped   |
 | 15  | Bilingual Harbor        | V. Getting more captains to the table | substantial                                             | Dropped   |
 | 16  | Colorblind Safe Palette | V. Getting more captains to the table | light                                                   | Shipped   |
-| 17  | Quick Start Match       | V. Getting more captains to the table | moderate                                                | Not built |
+| 17  | Quick Start Match       | V. Getting more captains to the table | moderate                                                | Shipped   |
 | 18  | Fleet Ticker            | VI. Reading the room                  | light                                                   | Shipped   |
 
 Entry 15, Bilingual Harbor, is **dropped, not pending**. English and Chinese localization was built in full and then removed at the project owner's request. Do not treat it as outstanding work.
@@ -279,7 +279,7 @@ New mechanism. Effort: light. **Shipped.**
 
 _A solo captain gets dropped into an open harbor instead of having to go find one._
 
-New mechanism. Effort: moderate.
+New mechanism. Effort: moderate. **Shipped.**
 
 **The situation today.** This project's own README spells out, under its own list of common issues, that starting a voyage requires at least two members and that a solo room simply is not allowed to set sail, calling that intentional. What it does not solve is the moment right before that: a single captain with no friend's room code has to browse a list of public rooms and guess which one might actually have someone else about to join, with no way to signal that they are ready to play right now.
 
@@ -288,6 +288,8 @@ New mechanism. Effort: moderate.
 **Why this fits.** It does not change anything about how a room made through a shared code already works, host invites friends, waits for them, sets sail. It only lowers the very specific friction point this project's own documentation already flags, for the one kind of captain who shows up without a group already assembled.
 
 **System notes.** A thin queue held in memory the same way `startingRooms` and `restartingRooms` already guard against double firing in `src/server/realtime.ts`, matching two waiting captains together and routing both through the existing join flow already defined in `src/app/api/rooms/join/route.ts`.
+
+**As built.** Pure matching and tie-breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring 1-captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** bar with an "Any waters" or tier preference selector and live waiting count.
 
 ## VI. Reading the room
 
@@ -311,7 +313,6 @@ Three waves, each assuming the ones before it are done or far enough along to sa
 
 | Wave                                        | Entry                  | Effort            | Depends on                                              |
 | ------------------------------------------- | ---------------------- | ----------------- | ------------------------------------------------------- |
-| One, moderate and mostly independent        | 17. Quick Start Match  | Moderate          | Nothing new, needs an eligibility ruling                |
 | One, moderate and mostly independent        | 12. Voyage Chronicle   | Light to moderate | Nothing new                                             |
 | Two, needs a decision or a dependency first | 06. Partial Sight      | Moderate          | Entry 05's trust threshold, plus a banding numbers pass |
 | Two, needs a decision or a dependency first | 08. Trading Houses     | Moderate          | A dedicated balance session, ideally 13 first           |
@@ -327,6 +328,4 @@ Three waves, each assuming the ones before it are done or far enough along to sa
 
 **Age cadence.** Does an Age in entry 10 last two weeks or four. That changes how the interval check is tuned, so decide before writing the check.
 
-**Quick Start Match eligibility.** Should a room already holding three or four members still receive a solo queued captain, or only a room sitting at exactly one. Decide the exact rule before entry 17.
-
-Two of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, and Bilingual Harbor's first pass no longer applies since the entry is dropped.
+Three of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, Bilingual Harbor's first pass no longer applies since the entry is dropped, and Quick Start Match caps auto-placement at `QUICK_MATCH_MAX_MEMBERS = 4` while filling 1-captain lone hosts first.

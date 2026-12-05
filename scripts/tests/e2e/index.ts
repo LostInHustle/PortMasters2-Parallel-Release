@@ -15,6 +15,7 @@ import { run as reloadMidVoyage } from "./scenarios/reloadMidVoyage";
 import { run as rapidActions } from "./scenarios/rapidActions";
 import { run as barterAndChat } from "./scenarios/barterAndChat";
 import { run as adminConsole } from "./scenarios/adminConsole";
+import { run as quickStartMatch } from "./scenarios/quickStartMatch";
 
 async function main() {
   console.log("Starting an isolated app instance for the E2E suite...");
@@ -28,6 +29,7 @@ async function main() {
     await rapidActions(server.baseUrl);
     await barterAndChat(server.baseUrl);
     await adminConsole(server.baseUrl);
+    await quickStartMatch(server.baseUrl);
   } finally {
     await closeBrowser();
     await server.stop();

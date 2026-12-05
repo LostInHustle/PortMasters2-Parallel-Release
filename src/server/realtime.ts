@@ -29,7 +29,24 @@ import {
   publicUser,
   type PublicUser,
 } from "../lib/publicUser";
-import { leaveRoomForUser, roomMemberIds } from "../lib/rooms";
+import {
+  generateRoomCode,
+  joinRoom,
+  leaveRoomForUser,
+  ROOM_SUMMARY_INCLUDE,
+  roomMemberIds,
+  roomSummary,
+  type RoomWithRoster,
+} from "../lib/rooms";
+import {
+  findCompatibleQueuedOpponent,
+  normalizeQuickMatchPreference,
+  pickOpenRoomForQuickMatch,
+  quickMatchRoomName,
+  resolveMatchedDifficulty,
+  type QueuedCaptain,
+  type QuickMatchPreference,
+} from "../lib/quickMatch";
 import { registerRealtimeModeration } from "../lib/admin/bridge";
 import {
   levelForRenownXP,
@@ -1451,8 +1468,176 @@ export function attachRealtime(httpServer: HttpServer): Server {
     set.add(socket.id);
     socket.emit("auth:ok", { user });
     socket.emit("presence:update", { users: onlineUsers() });
+    socket.emit("quickmatch:lobby", { waitingCount: quickMatchQueue.size });
+    emitQuickMatchStatus(user.id);
     broadcastPresence();
     return user;
+  }
+
+  // ========== Quick Start Match ==========
+  // [MANIFEST 17] Serialized in memory so two solo captains clicking Quick
+  // Start in the same millisecond cannot miss each other in the queue or
+  // double-match the same waiting host.
+  const quickMatchQueue = new Map<string, QueuedCaptain>();
+  let quickMatchSerial: Promise<void> = Promise.resolve();
+
+  function emitToUser(userId: string, event: string, data: unknown) {
+    for (const sid of userSockets.get(userId) ?? []) {
+      io.to(sid).emit(event, data);
+    }
+  }
+
+  function emitQuickMatchLobby() {
+    io.to("lobby").emit("quickmatch:lobby", {
+      waitingCount: quickMatchQueue.size,
+    });
+  }
+
+  function emitQuickMatchStatus(userId: string) {
+    const entry = quickMatchQueue.get(userId);
+    emitToUser(userId, "quickmatch:status", {
+      queued: Boolean(entry),
+      preference: entry?.preference ?? null,
+      waitingCount: quickMatchQueue.size,
+    });
+  }
+
+  function removeFromQuickMatchQueue(userId: string) {
+    if (!quickMatchQueue.delete(userId)) return;
+    emitQuickMatchStatus(userId);
+    emitQuickMatchLobby();
+  }
+
+  async function runQuickMatch(
+    userId: string,
+    preference: QuickMatchPreference,
+  ) {
+    if (!userSockets.get(userId)?.size) return;
+
+    const existingSeat = await db.roomMember.findFirst({
+      where: { userId },
+      orderBy: { joinedAt: "desc" },
+      include: { room: { include: ROOM_SUMMARY_INCLUDE } },
+    });
+    if (existingSeat?.room) {
+      quickMatchQueue.delete(userId);
+      emitQuickMatchStatus(userId);
+      emitQuickMatchLobby();
+      emitToUser(userId, "quickmatch:matched", {
+        room: roomSummary(existingSeat.room),
+      });
+      return;
+    }
+
+    const openRooms = await db.room.findMany({
+      where: { isPublic: true, started: false, currentPhase: "0" },
+      include: ROOM_SUMMARY_INCLUDE,
+      orderBy: { createdAt: "asc" },
+      take: 50,
+    });
+    const skippedRoomIds = new Set<string>();
+    while (true) {
+      const candidates = openRooms
+        .filter((r) => !skippedRoomIds.has(r.id))
+        .map((r) => ({
+          id: r.id,
+          isPublic: r.isPublic,
+          started: r.started,
+          currentPhase: r.currentPhase,
+          difficulty: r.difficulty,
+          memberIds: r.members.map((m) => m.userId),
+          createdAtMs: r.createdAt.getTime(),
+        }));
+      const picked = pickOpenRoomForQuickMatch(candidates, userId, preference);
+      if (!picked) break;
+      const freshRoom = await db.room.findUnique({
+        where: { id: picked.id },
+        include: ROOM_SUMMARY_INCLUDE,
+      });
+      if (!freshRoom) {
+        skippedRoomIds.add(picked.id);
+        continue;
+      }
+      const joined = await joinRoom(userId, freshRoom);
+      if (joined.ok) {
+        quickMatchQueue.delete(userId);
+        emitQuickMatchStatus(userId);
+        emitQuickMatchLobby();
+        emitToUser(userId, "quickmatch:matched", { room: joined.room });
+        return;
+      }
+      skippedRoomIds.add(picked.id);
+    }
+
+    while (true) {
+      const opponent = findCompatibleQueuedOpponent(
+        quickMatchQueue.values(),
+        userId,
+        preference,
+      );
+      if (!opponent) break;
+      if (!userSockets.get(opponent.userId)?.size) {
+        quickMatchQueue.delete(opponent.userId);
+        continue;
+      }
+      const oppSeat = await db.roomMember.findFirst({
+        where: { userId: opponent.userId },
+        select: { id: true },
+      });
+      if (oppSeat) {
+        quickMatchQueue.delete(opponent.userId);
+        continue;
+      }
+
+      quickMatchQueue.delete(opponent.userId);
+      quickMatchQueue.delete(userId);
+
+      const difficulty = resolveMatchedDifficulty(
+        opponent.preference,
+        preference,
+      );
+      let created: RoomWithRoster | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const code = generateRoomCode();
+        try {
+          created = await db.room.create({
+            data: {
+              code,
+              name: quickMatchRoomName(code),
+              hostId: opponent.userId,
+              isPublic: true,
+              difficulty,
+              members: {
+                create: [{ userId: opponent.userId }, { userId }],
+              },
+            },
+            include: ROOM_SUMMARY_INCLUDE,
+          });
+          break;
+        } catch {
+          if (attempt === 2) throw new Error("Failed to allocate room code");
+        }
+      }
+      if (!created) return;
+
+      const summary = roomSummary(created);
+      emitQuickMatchStatus(opponent.userId);
+      emitQuickMatchStatus(userId);
+      emitQuickMatchLobby();
+      emitToUser(opponent.userId, "quickmatch:matched", { room: summary });
+      emitToUser(userId, "quickmatch:matched", { room: summary });
+      return;
+    }
+
+    if (!userSockets.get(userId)?.size) return;
+    const existing = quickMatchQueue.get(userId);
+    quickMatchQueue.set(userId, {
+      userId,
+      preference,
+      joinedAt: existing?.joinedAt ?? Date.now(),
+    });
+    emitQuickMatchStatus(userId);
+    emitQuickMatchLobby();
   }
 
   // ========== Connection handling ==========
@@ -1500,6 +1685,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
         });
         return;
       }
+
+      removeFromQuickMatchQueue(s.userId);
 
       // Leave previous room channel if any.
       if (s.roomId) {
@@ -3025,6 +3212,37 @@ export function attachRealtime(httpServer: HttpServer): Server {
       }
     });
 
+    socket.on("quickmatch:join", (payload: { preference?: unknown }) => {
+      const s = requireAuth();
+      if (!s) return;
+      const preference = normalizeQuickMatchPreference(payload?.preference);
+      quickMatchSerial = quickMatchSerial
+        .then(() => runQuickMatch(s.userId, preference))
+        .catch((err) => {
+          console.error("[quickmatch] join failed", err);
+          emitToUser(s.userId, "quickmatch:error", {
+            error: "Could not join Quick Start queue. Please try again.",
+          });
+        });
+    });
+
+    socket.on("quickmatch:cancel", () => {
+      const s = requireAuth();
+      if (!s) return;
+      quickMatchSerial = quickMatchSerial
+        .then(() => {
+          removeFromQuickMatchQueue(s.userId);
+        })
+        .catch(() => {});
+    });
+
+    socket.on("quickmatch:sync", () => {
+      const s = requireAuth();
+      if (!s) return;
+      socket.emit("quickmatch:lobby", { waitingCount: quickMatchQueue.size });
+      emitQuickMatchStatus(s.userId);
+    });
+
     socket.on("disconnect", () => {
       const s = sockets.get(socket.id);
       sockets.delete(socket.id);
@@ -3050,6 +3268,9 @@ export function attachRealtime(httpServer: HttpServer): Server {
           if (!set || set.size === 0)
             scheduleDeparture(s.roomId, s.userId, s.user.displayName);
         }
+        if (!userSockets.get(s.userId)?.size) {
+          removeFromQuickMatchQueue(s.userId);
+        }
         broadcastPresence();
       }
     });
@@ -3069,6 +3290,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
   // telling. Each socket is told why before it is dropped, so the
   // captain's own screen can explain itself instead of just going dark.
   function ejectUser(userId: string, notice: string) {
+    removeFromQuickMatchQueue(userId);
     const rooms = new Set<string>();
     for (const sid of Array.from(userSockets.get(userId) ?? [])) {
       const s = sockets.get(sid);
