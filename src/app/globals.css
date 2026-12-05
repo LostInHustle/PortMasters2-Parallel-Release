@@ -374,3 +374,36 @@
     background-color: oklch(var(--pm-artisan) / 0.2);
   }
 }
+
+/* Short landscape viewports (such as phones turned sideways) match desktop
+   width breakpoints while staying under ~500px tall. Collapse the tall
+   tutorial step rail back into a single horizontal strip and tighten modal
+   padding so the widget never overflows or feels oversized. */
+@media (max-height: 540px) {
+  .pm-wide-modal {
+    max-height: calc(100dvh - 1rem);
+    padding: 0.875rem;
+  }
+  .pm-wide-modal > div {
+    gap: 0.625rem;
+  }
+  .pm-tutorial-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+  }
+  .pm-tutorial-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+  .pm-tutorial-nav-item {
+    width: auto;
+    flex-shrink: 0;
+  }
+  .pm-tutorial-nav-label {
+    white-space: nowrap;
+  }
+  .pm-tutorial-stage {
+    padding: 0.875rem;
+  }
+}

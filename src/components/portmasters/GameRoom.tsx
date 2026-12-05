@@ -14,8 +14,8 @@ import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import {
   APP_NAME,
   BROKERS_FAVOR_UNLOCK_LEVEL,
-  guideText,
-  tipsText,
+  guideSections,
+  tipsSections,
   WORD_ON_THE_DOCKS_THRESHOLD,
 } from "@/lib/game/constants";
 import { meritById } from "@/lib/game/merits";
@@ -1069,7 +1069,7 @@ export function GameRoom({
         title="Navigation Guide"
         description={`${APP_NAME} rules and shortcuts`}
         icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}
-        text={guideText(state.game.difficulty)}
+        document={guideSections(state.game.difficulty)}
       />
       <TextModal
         open={tipsOpen}
@@ -1079,7 +1079,7 @@ export function GameRoom({
         icon={
           <Lightbulb className="h-5 w-5 text-amber-600 dark:text-amber-400" />
         }
-        text={tipsText(state.game.difficulty)}
+        document={tipsSections(state.game.difficulty)}
       />
       <RumorBoardModal
         open={rumorOpen}

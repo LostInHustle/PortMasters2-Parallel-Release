@@ -42,6 +42,11 @@ import {
   WORD_ON_THE_DOCKS_THRESHOLD,
   WORD_ON_THE_DOCKS_REWARD,
   TIDEWATCH_SURGE_THRESHOLD,
+  tutorialSteps,
+  guideSections,
+  tipsSections,
+  guideText,
+  tipsText,
 } from "../../src/lib/game/constants";
 import {
   calcTransportCost,
@@ -1314,6 +1319,98 @@ test("snapshotFromSave reads only real numbers, and rejects everything else", ()
     undefined,
     "a save missing Gold carries no Gold to judge",
   );
+});
+
+// ========== Tier aware tutorial and guide copy ==========
+suite("tier aware tutorial and guide copy");
+
+test("tutorialSteps stays aligned with every difficulty tier", () => {
+  for (const key of ["fair_winds", "open_waters", "monsoon"] as const) {
+    const cfg = DIFFICULTIES[key];
+    const steps = tutorialSteps(key);
+    assertEqual(steps.length, 10, `${key}: 10 tutorial steps`);
+    const ids = new Set(steps.map((s) => s.id));
+    assertEqual(ids.size, 10, `${key}: unique step ids`);
+    for (const s of steps) {
+      assert(s.shortTitle.length > 0, `${key}/${s.id}: shortTitle present`);
+      assert(s.title.length > 0, `${key}/${s.id}: title present`);
+      assert(s.paragraphs.length > 0, `${key}/${s.id}: paragraphs present`);
+    }
+    const objective = steps.find((s) => s.id === "objective")!;
+    assert(
+      objective.paragraphs.some((p) => p.includes(String(cfg.startingGold))),
+      `${key}: starting Gold matches config (${cfg.startingGold})`,
+    );
+    const settlement = steps.find((s) => s.id === "settlement")!;
+    assert(
+      settlement.cards?.some((c) =>
+        c.body.includes(`${cfg.maintenance} Gold`),
+      ) ?? false,
+      `${key}: maintenance matches config (${cfg.maintenance})`,
+    );
+    const pirates = steps.find((s) => s.id === "pirates")!;
+    const mentionsCorrupt = pirates.paragraphs.some((p) =>
+      p.includes("corrupt"),
+    );
+    assertEqual(
+      mentionsCorrupt,
+      cfg.brokerCorruption,
+      `${key}: corrupt broker paragraph matches config`,
+    );
+    const orders = steps.find((s) => s.id === "orders")!;
+    const hasMandateNote = (orders.closingParagraphs ?? []).some((p) =>
+      p.includes("mandate"),
+    );
+    assertEqual(
+      hasMandateNote,
+      Object.keys(cfg.mandates).length > 0,
+      `${key}: mandate note matches config`,
+    );
+  }
+});
+
+test("guideSections and tipsSections match tier rules and feed text formatters", () => {
+  for (const key of ["fair_winds", "open_waters", "monsoon"] as const) {
+    const cfg = DIFFICULTIES[key];
+    const guide = guideSections(key);
+    assert(Boolean(guide.overview), `${key}: guide has overview`);
+    assertEqual(
+      guide.overview?.phases.length,
+      4,
+      `${key}: guide lists 4 voyage phases`,
+    );
+    assert(
+      guide.overview?.objective.includes(String(cfg.rounds)) ?? false,
+      `${key}: guide objective cites ${cfg.rounds} voyages`,
+    );
+    const hasMandates = guide.sections.some((s) => s.id === "mandates");
+    assertEqual(
+      hasMandates,
+      Object.keys(cfg.mandates).length > 0,
+      `${key}: Imperial Mandates card matches config`,
+    );
+    const guidePlain = guideText(key);
+    for (const s of guide.sections) {
+      assert(
+        guidePlain.includes(s.title),
+        `${key}: guideText contains ${s.title}`,
+      );
+    }
+
+    const tips = tipsSections(key);
+    assertEqual(tips.sections.length, 10, `${key}: 10 strategy tip cards`);
+    const tipsPlain = tipsText(key);
+    for (const s of tips.sections) {
+      assert(
+        tipsPlain.includes(s.title),
+        `${key}: tipsText contains ${s.title}`,
+      );
+    }
+    assert(
+      tipsPlain.includes(`Round ${cfg.rounds}`),
+      `${key}: tipsText cites Round ${cfg.rounds}`,
+    );
+  }
 });
 
 const ok = summary();
