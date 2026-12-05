@@ -15,7 +15,7 @@ export type QuickMatchPreference = Difficulty | "any";
 
 // Rooms holding at least this many captains already have a healthy table,
 // so Quick Start only routes solo captains into open rooms smaller than
-// this cap (always filling 1-captain lone hosts first).
+// this cap (always filling one captain lone hosts first).
 export const QUICK_MATCH_MAX_MEMBERS = 4;
 
 export type QuickMatchRoomCandidate = {

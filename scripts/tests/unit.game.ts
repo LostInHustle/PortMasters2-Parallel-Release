@@ -42,18 +42,30 @@ import {
   WORD_ON_THE_DOCKS_THRESHOLD,
   WORD_ON_THE_DOCKS_REWARD,
   TIDEWATCH_SURGE_THRESHOLD,
+  BARTER_ITEMS,
+  ITEMS,
+  WORKER_TYPES,
+  BOONS,
+  MODULES,
   tutorialSteps,
   guideSections,
   tipsSections,
   guideText,
   tipsText,
 } from "../../src/lib/game/constants";
+import { GLOSSARY } from "../../src/lib/game/glossary";
 import {
+  applyBoon,
+  calcEscortCost,
+  calcPirateChance,
   calcTransportCost,
+  explainOrderTransportCost,
   explainTransportCost,
+  explainExpectedPrice,
   calcVAT,
   explainVAT,
   calcIncomeTax,
+  equipModule,
   getHireCost,
   brokersFavorCommission,
   explainCardPrice,
@@ -64,7 +76,11 @@ import {
   applyTidewatchSurge,
   claimWordOnTheDocksReward,
   completeOrder,
+  finishSettlement,
+  previewOrder,
+  purchaseCard,
   receiveRepayment,
+  skipUpgrade,
   clearRedirectedLoan,
 } from "../../src/lib/game/engine";
 import {
@@ -92,8 +108,11 @@ import {
 
 function freshState(
   difficulty: "fair_winds" | "open_waters" | "monsoon" = "fair_winds",
+  round = 1,
 ): GameState {
-  return createInitialGameState(0, 1, 0, difficulty);
+  const s = createInitialGameState(0, 1, 0, difficulty);
+  s.currentRound = round;
+  return s;
 }
 
 // ========== Difficulty selectors ==========
@@ -1369,7 +1388,190 @@ test("tutorialSteps stays aligned with every difficulty tier", () => {
   }
 });
 
-test("guideSections and tipsSections match tier rules and feed text formatters", () => {
+test("explainVAT names Tier 1 and Tier 2 artisan wages accurately", () => {
+  const s = freshState("monsoon", 12);
+  assert(
+    explainVAT(s, "Bronze Mirror", 100).steps.some((st) =>
+      st.label.includes("Coppersmith wage"),
+    ),
+    "Bronze Mirror VAT cites Coppersmith wage",
+  );
+  assert(
+    explainVAT(s, "Celadon Ware", 100).steps.some((st) =>
+      st.label.includes("Potter wage"),
+    ),
+    "Celadon Ware VAT cites Potter wage",
+  );
+  assert(
+    explainVAT(s, "Foreign Balm", 130).steps.some((st) =>
+      st.label.includes("Perfumer wage"),
+    ),
+    "Foreign Balm VAT cites Perfumer wage",
+  );
+  assert(
+    explainVAT(s, "Pearl String", 160).steps.some((st) =>
+      st.label.includes("Jeweler wage"),
+    ),
+    "Pearl String VAT cites Jeweler wage",
+  );
+});
+
+test("explainExpectedPrice reflects Kiln Cellar and Foreign Quarter Pass module discounts", () => {
+  const s = freshState("monsoon", 12);
+  s.shipLevel = 2;
+  equipModule(
+    s,
+    MODULES.find((m) => m.id === "kiln_cellar")!,
+    null,
+    [],
+  );
+  equipModule(
+    s,
+    MODULES.find((m) => m.id === "foreign_quarter_pass")!,
+    null,
+    [],
+  );
+  const clay = explainExpectedPrice(s, "Porcelain Clay");
+  assertEqual(clay.min, 6, "Porcelain Clay min 8 - 2 = 6");
+  assertEqual(clay.max, 10, "Porcelain Clay max 12 - 2 = 10");
+  const pearls = explainExpectedPrice(s, "Pearls");
+  assertEqual(pearls.min, 13, "Pearls min 16 - 3 = 13");
+  assertEqual(pearls.max, 21, "Pearls max 24 - 3 = 21");
+});
+
+test("previewOrder and explainOrderTransportCost match completeOrder across Fleet, Silk, and Charter buffs", () => {
+  const s = freshState("monsoon", 12);
+  s.shipLevel = 2;
+  equipModule(
+    s,
+    MODULES.find((m) => m.id === "silk_monopoly")!,
+    null,
+    [],
+  );
+  equipModule(
+    s,
+    MODULES.find((m) => m.id === "fleet_of_treasures")!,
+    null,
+    [],
+  );
+  applyBoon(
+    s,
+    BOONS.find((b) => b.id === "exotic_treasures")!,
+    [],
+  );
+  s.inventory["Foreign Balm"] = 5;
+  s.inventory["Celadon Ware"] = 5;
+
+  const balmOrder: OrderCard = {
+    id: 0,
+    demandPort: "Srivijaya Port",
+    resources: [{ type: "Foreign Balm", required: 2 }],
+    reward: 240,
+    totalItems: 2,
+    isProductOrder: true,
+  };
+  s.customerCards = [balmOrder];
+  const pBalm = previewOrder(s, balmOrder);
+  const bdBalm = explainOrderTransportCost(s, balmOrder);
+  assertEqual(
+    bdBalm.final,
+    pBalm.transport,
+    "explain matches preview transport",
+  );
+  const moneyBefore = s.money;
+  completeOrder(s, 0, []);
+  assertEqual(
+    s.money - moneyBefore,
+    pBalm.netProfit,
+    "actual money delta matches previewOrder netProfit (Foreign Balm)",
+  );
+
+  const celadonOrder: OrderCard = {
+    id: 1,
+    demandPort: "Fuzhou Port",
+    resources: [{ type: "Celadon Ware", required: 1 }],
+    reward: 95,
+    totalItems: 1,
+    isProductOrder: true,
+    isBrokerFavor: true,
+  };
+  const s2 = freshState("open_waters", 5);
+  s2.shipLevel = 1;
+  equipModule(
+    s2,
+    MODULES.find((m) => m.id === "bureau_token")!,
+    null,
+    [],
+  );
+  applyBoon(
+    s2,
+    BOONS.find((b) => b.id === "kiln_and_forge_guild")!,
+    [],
+  );
+  s2.inventory["Celadon Ware"] = 3;
+  s2.customerCards = [celadonOrder];
+  const pCeladon = previewOrder(s2, celadonOrder);
+  const m2 = s2.money;
+  completeOrder(s2, 1, []);
+  assertEqual(
+    s2.money - m2,
+    pCeladon.netProfit,
+    "actual money delta matches previewOrder netProfit (Celadon + Charter buffs + Favor)",
+  );
+});
+
+test("calcPirateChance and calcEscortCost include boon and module modifiers", () => {
+  const s = freshState("monsoon", 1);
+  s.money = 200;
+  applyBoon(
+    s,
+    BOONS.find((b) => b.id === "deep_sea_escort_pact")!,
+    [],
+  );
+  s.shipLevel = 1;
+  equipModule(
+    s,
+    MODULES.find((m) => m.id === "persian_dome_compass")!,
+    null,
+    [],
+  );
+  // Base 0.28 * 0.5 (pact) * 0.7 (compass) = 0.098
+  assert(
+    Math.abs(calcPirateChance(s) - 0.098) < 1e-9,
+    "calcPirateChance stacks pact and compass",
+  );
+  // Base 0.15 * 0.5 * 200 = 15
+  assertEqual(calcEscortCost(s), 15, "calcEscortCost halves escort rate");
+});
+
+test("GLOSSARY covers every item, artisan, boon, and module", () => {
+  for (const item of ITEMS) {
+    assert(
+      typeof GLOSSARY[item] === "string" && GLOSSARY[item].length > 0,
+      `GLOSSARY entry missing for item '${item}'`,
+    );
+  }
+  for (const w of WORKER_TYPES) {
+    assert(
+      typeof GLOSSARY[w.label] === "string" && GLOSSARY[w.label].length > 0,
+      `GLOSSARY entry missing for artisan '${w.label}'`,
+    );
+  }
+  for (const b of BOONS) {
+    assert(
+      typeof GLOSSARY[b.name] === "string" && GLOSSARY[b.name].length > 0,
+      `GLOSSARY entry missing for boon '${b.name}'`,
+    );
+  }
+  for (const m of MODULES) {
+    assert(
+      typeof GLOSSARY[m.name] === "string" && GLOSSARY[m.name].length > 0,
+      `GLOSSARY entry missing for module '${m.name}'`,
+    );
+  }
+});
+
+test("guideSections and tipsSections match tier rules and omit defunct shortcuts", () => {
   for (const key of ["fair_winds", "open_waters", "monsoon"] as const) {
     const cfg = DIFFICULTIES[key];
     const guide = guideSections(key);
@@ -1381,7 +1583,7 @@ test("guideSections and tipsSections match tier rules and feed text formatters",
     );
     assert(
       guide.overview?.objective.includes(String(cfg.rounds)) ?? false,
-      `${key}: guide objective cites ${cfg.rounds} voyages`,
+      `${key}: guide objective cites ${cfg.rounds} rounds`,
     );
     const hasMandates = guide.sections.some((s) => s.id === "mandates");
     assertEqual(
@@ -1389,6 +1591,23 @@ test("guideSections and tipsSections match tier rules and feed text formatters",
       Object.keys(cfg.mandates).length > 0,
       `${key}: Imperial Mandates card matches config`,
     );
+    assert(
+      !(guide.shortcuts ?? []).some((s) => s.keys === "Ctrl+H"),
+      `${key}: defunct Ctrl+H shortcut is absent`,
+    );
+    const goodsItems =
+      guide.sections.find((s) => s.id === "goods")?.items.join(" ") ?? "";
+    assertEqual(
+      goodsItems.includes("Porcelain Clay"),
+      1 in cfg.tierUnlock,
+      `${key}: guide goods list matches tier 1 unlock`,
+    );
+    assertEqual(
+      goodsItems.includes("Spices"),
+      2 in cfg.tierUnlock,
+      `${key}: guide goods list matches tier 2 unlock`,
+    );
+
     const guidePlain = guideText(key);
     for (const s of guide.sections) {
       assert(
@@ -1406,11 +1625,105 @@ test("guideSections and tipsSections match tier rules and feed text formatters",
         `${key}: tipsText contains ${s.title}`,
       );
     }
+    const aidText =
+      tips.sections.find((s) => s.id === "aid")?.items.join(" ") ?? "";
+    assert(
+      aidText.includes(`Round ${cfg.rounds}`),
+      `${key}: tips aid section cites Round ${cfg.rounds}`,
+    );
     assert(
       tipsPlain.includes(`Round ${cfg.rounds}`),
       `${key}: tipsText cites Round ${cfg.rounds}`,
     );
+
+    for (const [docName, doc] of [
+      ["guideSections", guide],
+      ["tipsSections", tips],
+    ] as const) {
+      const tabIds = new Set((doc.tabs ?? []).map((t) => t.id));
+      assert(tabIds.size > 0, `${key}: ${docName} declares tabs`);
+      for (const tab of doc.tabs ?? []) {
+        const count = doc.sections.filter((s) => s.tab === tab.id).length;
+        assert(count > 0, `${key}: ${docName} tab '${tab.id}' has sections`);
+      }
+      for (const sec of doc.sections) {
+        assert(
+          typeof sec.tab === "string" && tabIds.has(sec.tab),
+          `${key}: ${docName} section '${sec.id}' belongs to a declared tab`,
+        );
+      }
+    }
   }
+});
+
+suite("settlement accounting and barter catalog");
+
+test("purchaseCard records spent Gold in materialCosts without double counting revenue", () => {
+  const s = createInitialGameState();
+  s.phase = 1;
+  s.resourceCards = [
+    {
+      id: 0,
+      port: "Quanzhou Port",
+      resources: [{ type: "Hemp", quantity: 3, price: 6 }],
+      totalCost: 18,
+      isProductCard: false,
+    },
+  ];
+  const logs: string[] = [];
+  purchaseCard(s, 0, logs);
+  assertEqual(s.materialCosts, 18, "materialCosts tracks Phase 1 purchases");
+  assertEqual(s.roundCosts, 18, "roundCosts tracks Phase 1 purchases");
+  assertEqual(s.totalCosts, 18, "totalCosts tracks Phase 1 purchases");
+});
+
+test("skipUpgrade (endRound) logs actual modified income tax rate with tax modules", () => {
+  const logsSmuggler: string[] = [];
+  const s1 = createInitialGameState();
+  s1.shipLevel = 1;
+  s1.phase = 3;
+  s1.pirateAttackResolved = true;
+  equipModule(
+    s1,
+    MODULES.find((m) => m.id === "smugglers_hold")!,
+    null,
+    [],
+  );
+  s1.roundRevenue = 130;
+  finishSettlement(s1, logsSmuggler);
+  skipUpgrade(s1, logsSmuggler);
+  assert(
+    logsSmuggler.some((l) => l.includes("Income Tax Paid (12%): 12 Gold")),
+    "Smuggler's Hold logs 12% income tax rate",
+  );
+
+  const logsEvasion: string[] = [];
+  const s2 = createInitialGameState();
+  s2.shipLevel = 1;
+  s2.phase = 3;
+  s2.pirateAttackResolved = true;
+  equipModule(
+    s2,
+    MODULES.find((m) => m.id === "tax_evasion")!,
+    null,
+    [],
+  );
+  s2.roundRevenue = 130;
+  finishSettlement(s2, logsEvasion);
+  skipUpgrade(s2, logsEvasion);
+  assert(
+    logsEvasion.some((l) => l.includes("Income Tax Paid (5%): 5 Gold")),
+    "Tax Evasion logs 5% income tax rate",
+  );
+});
+
+test("BARTER_ITEMS covers Gold plus every catalogued good", () => {
+  const list = BARTER_ITEMS as readonly string[];
+  assert(list.includes("Gold"), "Gold is barterable");
+  for (const item of ITEMS) {
+    assert(list.includes(item), `${item} is in BARTER_ITEMS`);
+  }
+  assert(!list.includes("ContrivedItem"), "unknown goods are excluded");
 });
 
 const ok = summary();

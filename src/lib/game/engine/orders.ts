@@ -37,7 +37,7 @@ import {
 } from "../difficulty";
 import { unlockedPorts } from "../pools";
 import { createRng, type Rng } from "../rng";
-import type { GameContext, GameState } from "../types";
+import type { GameContext, GameState, OrderCard } from "../types";
 import { hasModule } from "./core";
 import {
   genMixedOrder,
@@ -45,7 +45,16 @@ import {
   genRawOrder,
   poolsFor,
 } from "./market";
-import { brokersFavorCommission, calcTransportCost, calcVAT } from "./pricing";
+import {
+  brokersFavorCommission,
+  calcTransportCost,
+  calcVAT,
+  explainOrderTransportCost,
+  explainVAT,
+  fleetOfTreasuresDiscount,
+  orderHasSilk,
+  type PriceBreakdown,
+} from "./pricing";
 
 // Each charter lane buff names its own goods. Keeping them as separate sets
 // stops one broad "charter good" test from making the three buffs pay each
@@ -53,6 +62,92 @@ import { brokersFavorCommission, calcTransportCost, calcVAT } from "./pricing";
 const KILN_AND_FORGE_GOODS = new Set<string>(PRODUCTS_TIER1);
 const BUREAU_GOODS = new Set<string>([...RESOURCES_TIER1, ...PRODUCTS_TIER1]);
 const EXOTIC_GOODS = new Set<string>(PRODUCTS_TIER2);
+
+export type OrderPreview = {
+  hasSilk: boolean;
+  transport: number;
+  fleetSaved: number;
+  transportBreakdown: PriceBreakdown;
+  vat: number;
+  vatBreakdown: PriceBreakdown | null;
+  reward: number;
+  brokerCommission: number;
+  bonusLogs: string[];
+  netProfit: number;
+};
+
+// Deterministic settlement math shared between Trade Manifest previews and
+// completeOrder (random Salvage Crane refunds and Tax Evasion audits run
+// only when the captain actually clicks Fulfill).
+export function previewOrder(state: GameState, order: OrderCard): OrderPreview {
+  const hasSilk = orderHasSilk(order);
+  const baseTransport = calcTransportCost(state, order.totalItems, hasSilk);
+  const transport = Math.max(
+    0,
+    baseTransport - fleetOfTreasuresDiscount(state, order),
+  );
+  const fleetSaved = baseTransport - transport;
+  const transportBreakdown = explainOrderTransportCost(state, order);
+
+  let reward = order.reward;
+  let vat = 0;
+  let vatBreakdown: PriceBreakdown | null = null;
+  if (order.isProductOrder) {
+    const product = order.resources[0].type;
+    const unitReward = reward / order.resources[0].required!;
+    vatBreakdown = explainVAT(state, product, unitReward);
+    vat = calcVAT(state, product, unitReward) * order.resources[0].required!;
+    reward -= vat;
+  }
+
+  const bonusLogs: string[] = [];
+  if (hasModule(state, "silk_monopoly") && hasSilk) {
+    reward = Math.floor(reward * 1.2);
+    bonusLogs.push("👘 Silk Monopoly: +20% Reward!");
+  }
+  const hasKilnGood = order.resources.some((r) =>
+    KILN_AND_FORGE_GOODS.has(r.type),
+  );
+  const hasBureauGood = order.resources.some((r) => BUREAU_GOODS.has(r.type));
+  const hasExoticGood = order.resources.some((r) => EXOTIC_GOODS.has(r.type));
+  // Added as `reward + floor(reward * pct)` rather than `floor(reward * (1 +
+  // pct))`: the latter loses a coin to floating point on common rates (100 *
+  // 1.15 is 114.999... in binary), so a stated 15% quietly paid 14%.
+  if (hasKilnGood && state.modifierFlags.charter_order_bonus) {
+    const pct = state.modifierFlags.charter_order_bonus;
+    reward += Math.floor(reward * pct);
+    bonusLogs.push(
+      `🏮 Kiln and Forge Guild: +${Math.round(pct * 100)}% Reward!`,
+    );
+  }
+  if (hasBureauGood && hasModule(state, "bureau_token")) {
+    reward += Math.floor(reward * 0.1);
+    bonusLogs.push("🎫 Maritime Bureau Token: +10% Reward!");
+  }
+  if (hasExoticGood && state.modifierFlags.exotic_order_bonus) {
+    const pct = state.modifierFlags.exotic_order_bonus;
+    reward += Math.floor(reward * pct);
+    bonusLogs.push(`💎 Exotic Treasures: +${Math.round(pct * 100)}% Reward!`);
+  }
+
+  const brokerCommission = order.isBrokerFavor
+    ? brokersFavorCommission(order.reward)
+    : 0;
+  reward -= brokerCommission;
+
+  return {
+    hasSilk,
+    transport,
+    fleetSaved,
+    transportBreakdown,
+    vat,
+    vatBreakdown,
+    reward,
+    brokerCommission,
+    bonusLogs,
+    netProfit: reward - transport,
+  };
+}
 
 export function completeOrder(
   state: GameState,
@@ -68,78 +163,23 @@ export function completeOrder(
       return;
     }
   }
-  const hasSilk = order.resources.some((r) =>
-    ["Silk", "Brocade", "Sachet", "Cotton Clothes"].includes(r.type),
-  );
-  let transport = calcTransportCost(state, order.totalItems, hasSilk);
+  const preview = previewOrder(state, order);
   for (const r of order.resources) state.inventory[r.type] -= r.required!;
-  let reward = order.reward;
-  let totalVat = 0;
   if (order.isProductOrder) {
-    const product = order.resources[0].type;
-    const unitVat = calcVAT(
-      state,
-      product,
-      reward / order.resources[0].required!,
-    );
-    totalVat = unitVat * order.resources[0].required!;
-    reward -= totalVat;
-    state.vatPaid += totalVat;
-    logs.push(`🧾 Product Sales VAT: ${totalVat} Gold`);
+    state.vatPaid += preview.vat;
+    logs.push(`🧾 Product Sales VAT: ${preview.vat} Gold`);
   }
-  // Fleet of Treasures discount applied before money moves, so the captain
-  // is never charged the pre discount freight.
-  if (
-    hasModule(state, "fleet_of_treasures") &&
-    ["Foreign Balm", "Pearl String"].some((g) =>
-      order.resources.some((r) => r.type === g),
-    )
-  ) {
-    const t2items = order.resources
-      .filter((r) => ["Foreign Balm", "Pearl String"].includes(r.type))
-      .reduce((s, r) => s + (r.required ?? 0), 0);
-    transport = Math.max(0, transport - t2items * 3);
-    if (t2items > 0)
-      logs.push(`⛵ Fleet of Treasures: −${t2items * 3}g freight`);
-  }
+  let transport = preview.transport;
+  if (preview.fleetSaved > 0)
+    logs.push(`⛵ Fleet of Treasures: −${preview.fleetSaved}g freight`);
   state.money -= transport;
   state.roundCosts += transport;
   state.totalCosts += transport;
   const origTransport = transport;
-  if (hasModule(state, "silk_monopoly") && hasSilk) {
-    reward = Math.floor(reward * 1.2);
-    logs.push("👘 Silk Monopoly: +20% Reward!");
-  }
-  // Charter lane payouts. Each buff only pays for the goods its own
-  // description names: Kiln and Forge Guild for the two tier1 finished
-  // goods, the Maritime Bureau Token for tier1 raw and finished goods, and
-  // Exotic Treasures for the two tier2 finished goods. A single broad
-  // "charter good" check used to make all three overlap.
-  const hasKilnGood = order.resources.some((r) =>
-    KILN_AND_FORGE_GOODS.has(r.type),
-  );
-  const hasBureauGood = order.resources.some((r) => BUREAU_GOODS.has(r.type));
-  const hasExoticGood = order.resources.some((r) => EXOTIC_GOODS.has(r.type));
-  // Added as `reward + floor(reward * pct)` rather than `floor(reward * (1 +
-  // pct))`: the latter loses a coin to floating point on common rates (100 *
-  // 1.15 is 114.999... in binary), so a stated 15% quietly paid 14%.
-  if (hasKilnGood && state.modifierFlags.charter_order_bonus) {
-    const pct = state.modifierFlags.charter_order_bonus;
-    reward += Math.floor(reward * pct);
-    logs.push(`🏮 Kiln and Forge Guild: +${Math.round(pct * 100)}% Reward!`);
-  }
-  if (hasBureauGood && hasModule(state, "bureau_token")) {
-    reward += Math.floor(reward * 0.1);
-    logs.push("🎫 Maritime Bureau Token: +10% Reward!");
-  }
-  if (hasExoticGood && state.modifierFlags.exotic_order_bonus) {
-    const pct = state.modifierFlags.exotic_order_bonus;
-    reward += Math.floor(reward * pct);
-    logs.push(`💎 Exotic Treasures: +${Math.round(pct * 100)}% Reward!`);
-  }
+  for (const msg of preview.bonusLogs) logs.push(msg);
   if (hasModule(state, "salvage_crane") && Math.random() < 0.3) {
     state.money += transport;
-    logs.push(`♻️ Salvage Crane: Refunded ${transport} Gold transport!`);
+    logs.push(`♻️ Salvage Crane: Refunded ${transport} Gold freight!`);
     transport = 0;
   }
   if (hasModule(state, "tax_evasion") && Math.random() < 0.15) {
@@ -155,15 +195,15 @@ export function completeOrder(
     state.roundCosts -= diff;
     state.totalCosts -= diff;
   }
-  // Broker's Favor commission: the Broker takes a cut of the order's
-  // reward (see brokersFavorCommission), so the captain's own money,
-  // revenue, and score all reflect the amount net of the commission.
+  const reward = preview.reward;
   if (order.isBrokerFavor) {
-    const commission = brokersFavorCommission(order.reward);
-    reward -= commission;
     const pct =
-      order.reward > 0 ? Math.round((commission / order.reward) * 100) : 0;
-    logs.push(`🤝 Broker's Commission (${pct}%): ${commission} Gold`);
+      order.reward > 0
+        ? Math.round((preview.brokerCommission / order.reward) * 100)
+        : 0;
+    logs.push(
+      `🤝 Broker's Commission (${pct}%): ${preview.brokerCommission} Gold`,
+    );
   }
   state.money += reward;
   state.roundRevenue += reward;

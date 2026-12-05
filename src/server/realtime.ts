@@ -55,6 +55,7 @@ import {
   renownTitleForLevel,
 } from "../lib/game/legacy";
 import {
+  BARTER_ITEMS,
   BROKERS_FAVOR_UNLOCK_LEVEL,
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
   CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
@@ -1477,7 +1478,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
   // ========== Quick Start Match ==========
   // [MANIFEST 17] Serialized in memory so two solo captains clicking Quick
   // Start in the same millisecond cannot miss each other in the queue or
-  // double-match the same waiting host.
+  // double match the same waiting host.
   const quickMatchQueue = new Map<string, QueuedCaptain>();
   let quickMatchSerial: Promise<void> = Promise.resolve();
 
@@ -2337,9 +2338,9 @@ export function attachRealtime(httpServer: HttpServer): Server {
           payload ?? {};
         if (
           typeof offerItem !== "string" ||
-          !offerItem ||
+          !(BARTER_ITEMS as readonly string[]).includes(offerItem) ||
           typeof requestItem !== "string" ||
-          !requestItem ||
+          !(BARTER_ITEMS as readonly string[]).includes(requestItem) ||
           offerItem === requestItem ||
           !Number.isInteger(offerAmount) ||
           (offerAmount as number) < 1 ||

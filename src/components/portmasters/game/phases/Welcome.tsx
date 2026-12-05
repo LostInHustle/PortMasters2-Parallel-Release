@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/lib/game/constants";
+import { difficultyConfig, type Difficulty } from "@/lib/game/difficulty";
 import { cn } from "@/lib/utils";
 import { Ship, BookOpen } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
@@ -72,16 +73,24 @@ function InfoCard({
 }
 
 export function Welcome({
+  difficulty,
   phaseSync,
   members,
   isHost,
   onShowTutorial,
 }: {
+  difficulty: Difficulty;
   phaseSync: PhaseSync;
   members: PublicUser[];
   isHost: boolean;
   onShowTutorial: () => void;
 }) {
+  const cfg = difficultyConfig(difficulty);
+  const [firstRaid, secondRaid] = cfg.pirateChance;
+  const raidLine =
+    secondRaid !== undefined && secondRaid !== firstRaid
+      ? `${Math.round(firstRaid * 100)}% rising to ${Math.round(secondRaid * 100)}% chance of losing all Gold each round`
+      : `${Math.round(firstRaid * 100)}% chance of losing all Gold each round`;
   const harborIds = phaseSync.ready?.requiredUserIds ?? [];
   const canStart = harborIds.length >= 2;
   return (
@@ -90,7 +99,7 @@ export function Welcome({
         <span className="pm-text-sea">⚓ {APP_NAME} 🚢</span>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
-        🌊 Eight Voyages await, become the Sea Master!
+        🌊 {cfg.rounds} rounds ({cfg.name}) await, become the Sea Master!
       </p>
       <div className="flex flex-col items-center gap-3 mb-6">
         <HarborRoster members={members} ids={harborIds} />
@@ -132,21 +141,24 @@ export function Welcome({
         <InfoCard
           tone="emerald"
           title="🚀 Starting Resources"
-          rows={["📦 Hemp×8, Silk×5, Tea×3", "💰 100 Gold starting funds"]}
+          rows={[
+            "📦 Hemp×8, Silk×5, Tea×3",
+            `💰 ${cfg.startingGold} Gold starting funds`,
+          ]}
         />
         <InfoCard
           tone="amber"
           title="⏱️ Production Delay"
           rows={[
             "Assign task now → item arrives at Phase 3",
-            "Workers don't produce instantly!",
+            "Artisans don't produce instantly!",
           ]}
         />
         <InfoCard
           tone="sea"
           title="💸 Round End Costs"
           rows={[
-            "🔧 Maintenance: 15 Gold (fixed each round)",
+            `🔧 Maintenance: ${cfg.maintenance} Gold (fixed each round)`,
             "👥 Wages settled at Phase 3, not on hire",
           ]}
         />
@@ -161,17 +173,14 @@ export function Welcome({
         <InfoCard
           tone="amber"
           title="🏴‍☠️ Pirates & Borrowing"
-          rows={[
-            "20% chance of losing all Gold each round",
-            "Hire an escort, or ask the harbor for a loan",
-          ]}
+          rows={[raidLine, "Hire an escort, or ask the harbor for a loan"]}
         />
       </div>
       <div className="max-w-2xl mx-auto mt-3 space-y-2">
         <div className="rounded-lg bg-teal-500/[0.06] border border-teal-500/15 px-3.5 py-2.5 text-xs">
-          <strong>🔄 4 Phases per Voyage:</strong> 1️⃣ Buy at Ports (+ 🤝 Barter)
-          → 2️⃣ Fill Trade Orders → 3️⃣ Pirates, Wages & Maintenance → 4️⃣ Upgrade
-          Ship
+          <strong>🔄 Round Flow:</strong> 🧭 Boon Draft → 1️⃣ Buy (+ 🤝 Barter
+          &amp; 👥 Crew) → 2️⃣ Trade Orders → 3️⃣ Pirates, Wages &amp; Maintenance
+          → 4️⃣ Shipyard &amp; Modules
         </div>
         <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3.5 py-2.5 text-xs">
           <strong>💡 New Player Tip:</strong> Rely on raw material orders early.

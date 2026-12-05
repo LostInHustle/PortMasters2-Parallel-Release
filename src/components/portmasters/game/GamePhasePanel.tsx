@@ -42,8 +42,6 @@ type Props = {
   myLegacy: CaptainLegacySummary | null;
   onRestart: () => void;
   onShowRumors: () => void;
-  onShowGuide: () => void;
-  onShowTips: () => void;
   onShowTutorial: () => void;
   // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
   // plain COLORS lookup inside each phase when a caller hasn't wired
@@ -106,6 +104,7 @@ export function GamePhasePanel({
     if (p === 0)
       return (
         <Welcome
+          difficulty={game.difficulty}
           phaseSync={phaseSync}
           members={members}
           isHost={isHost}

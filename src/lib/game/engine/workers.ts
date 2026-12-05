@@ -30,20 +30,15 @@ import { getHireCost } from "./pricing";
 export function hireWorker(state: GameState, type: string, logs: string[]) {
   const wage = getHireCost(state, type);
   if (state.money < wage) {
-    logs.push("❌ Insufficient funds to hire workers!");
+    logs.push("❌ Insufficient funds to hire artisans!");
     return;
   }
-  const names: Record<string, string> = {
-    weaver: "Weaver",
-    master: "Master Weaver",
-    sachet_maker: "Sachet Maker",
-  };
   const list = state.workers[type as WorkerTypeId];
   if (!list) return;
   const def = workerType(type);
   list.push({ task: null, progress: 0, producedCount: 0, isSkilled: false });
   logs.push(
-    `${def?.icon ?? "🧑"} Hired a ${def?.label ?? names[type]}! Wage: ${wage} Gold / Round (paid at round end)`,
+    `${def?.icon ?? "🧑"} Hired a ${def?.label ?? type}! Wage: ${wage} Gold / Round (paid at round end)`,
   );
 }
 
@@ -65,7 +60,7 @@ export function fireWorker(
   state.money -= wage;
   const worker = list.splice(idx, 1)[0];
   logs.push(`💔 Dismissed a ${label}. Severance: ${wage} Gold`);
-  if (worker.task) logs.push(`  This worker was making: ${worker.task}`);
+  if (worker.task) logs.push(`  This artisan was making: ${worker.task}`);
 }
 
 export function assignTask(
@@ -111,28 +106,34 @@ export function assignTask(
       return;
     }
   }
-  logs.push("❌ All workers are already assigned tasks!");
+  logs.push("❌ All artisans are already assigned tasks!");
 }
 
 export function processProduction(state: GameState, logs: string[]) {
   const bonus = state.modifierFlags.worker_bonus_production || 0;
+  const workshopBonus = hasModule(state, "artisans_workshop") ? 1 : 0;
   // Every artisan type, whether or not this tier has unlocked it: a captain
   // can only ever have hired an unlocked one, and an empty list costs nothing.
   const allLists = WORKER_TYPES.map((w) => ({
     list: state.workers[w.id] ?? [],
-    name: w.plural.replace(/s$/, ""),
+    name: w.label,
   }));
   for (const { list, name } of allLists) {
     for (const w of list) {
       if (w.task) {
-        let base = w.isSkilled ? 2 : 1;
-        let amt = base + bonus;
-        if (hasModule(state, "artisans_workshop")) amt += 1;
+        const base = w.isSkilled ? 2 : 1;
+        const amt = base + bonus + workshopBonus;
         state.inventory[w.task] = (state.inventory[w.task] || 0) + amt;
         w.producedCount = (w.producedCount || 0) + amt;
+        const bonusTag =
+          bonus > 0 && workshopBonus > 0
+            ? " (Boon & Workshop Bonus)"
+            : bonus > 0
+              ? " (Boon Bonus)"
+              : " (Workshop Bonus)";
         if (amt > base)
           logs.push(
-            `✅ ${w.isSkilled ? "Skilled " : ""}${name} finished ${amt}× ${ICONS[w.task]}${w.task}! (Boon Bonus)`,
+            `✅ ${w.isSkilled ? "Skilled " : ""}${name} finished ${amt}× ${ICONS[w.task]}${w.task}!${bonusTag}`,
           );
         else if (w.isSkilled)
           logs.push(
@@ -174,7 +175,7 @@ export function payWages(
   logs.push(
     `⚠️ Insufficient funds! Needed: ${total} Gold, Have: ${state.money} Gold`,
   );
-  logs.push("💥 Could not pay wages, workers strike...");
+  logs.push("💥 Could not pay wages, artisans strike...");
   logs.push("💥 Reputation collapsed, forced bankruptcy!");
   return "bankruptcy";
 }
@@ -202,5 +203,6 @@ export function payMaintenance(
     logs.push("⚠️ Funds depleted! Cannot continue sailing...");
     return "bankruptcy";
   }
+  logs.push(`⚠️ No Gold left to cover Ship Maintenance Fee (${cost} Gold).`);
   return "bankruptcy";
 }

@@ -13,12 +13,10 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scrollArea";
 import {
   tutorialSteps,
-  type GuideDocument,
-  type GuideSection,
   type GuideTone,
   type TutorialCallout,
 } from "@/lib/game/constants";
-import { difficultyConfig, type Difficulty } from "@/lib/game/difficulty";
+import type { Difficulty } from "@/lib/game/difficulty";
 import {
   unlockedProducts,
   unlockedResources,
@@ -45,69 +43,52 @@ import {
   RotateCcw,
   Bell,
   BellOff,
-  BookOpen,
 } from "lucide-react";
 import type { NotificationItem } from "@/lib/useNotifications";
 
-const GUIDE_MODAL_CLASS =
-  "pm-wide-modal w-full max-w-[min(56rem,calc(100vw-1.5rem))] sm:max-w-[min(56rem,86vw)] lg:max-w-[min(56rem,84vw)] max-h-[88dvh] p-4 sm:p-5";
+const GUIDE_MODAL_CLASS = "max-h-[86dvh] p-4 sm:p-5 sm:max-w-[min(44rem,86vw)]";
 
 const TUTORIAL_MODAL_CLASS =
-  "pm-wide-modal w-full max-w-[min(50rem,calc(100vw-1.5rem))] sm:max-w-[min(50rem,86vw)] lg:max-w-[min(50rem,82vw)] max-h-[88dvh] p-4 sm:p-5";
+  "max-h-[86dvh] p-4 sm:p-5 sm:max-w-[min(38rem,84vw)]";
 
-const GUIDE_TONES: Record<GuideTone, { card: string; title: string }> = {
-  sea: {
-    card: "border-teal-500/20 bg-teal-500/[0.04]",
-    title: "text-teal-700 dark:text-teal-300",
-  },
-  emerald: {
-    card: "border-emerald-500/20 bg-emerald-500/[0.04]",
-    title: "text-emerald-700 dark:text-emerald-300",
-  },
-  amber: {
-    card: "border-amber-500/25 bg-amber-500/[0.05]",
-    title: "text-amber-700 dark:text-amber-300",
-  },
-  rose: {
-    card: "border-rose-500/20 bg-rose-500/[0.04]",
-    title: "text-rose-700 dark:text-rose-300",
-  },
-  violet: {
-    card: "border-violet-500/20 bg-violet-500/[0.04]",
-    title: "text-violet-700 dark:text-violet-300",
-  },
-  sky: {
-    card: "border-sky-500/20 bg-sky-500/[0.04]",
-    title: "text-sky-700 dark:text-sky-300",
-  },
+const TUTORIAL_PHASE_CARD: Record<GuideTone, string> = {
+  sea: "bg-[#E0F2F1] border-l-[3px] border-[#009688] dark:bg-teal-950/45 dark:border-teal-400",
+  emerald:
+    "bg-[#E8F5E9] border-l-[3px] border-[#4CAF50] dark:bg-emerald-950/45 dark:border-emerald-400",
+  amber:
+    "bg-[#FFF8E1] border-l-[3px] border-[#FFA000] dark:bg-amber-950/45 dark:border-amber-400",
+  rose: "bg-[#FCE4EC] border-l-[3px] border-[#E91E63] dark:bg-rose-950/45 dark:border-rose-400",
+  violet:
+    "bg-[#F3E5F5] border-l-[3px] border-[#9C27B0] dark:bg-violet-950/45 dark:border-violet-400",
+  sky: "bg-[#E3F2FD] border-l-[3px] border-[#2196F3] dark:bg-sky-950/45 dark:border-sky-400",
+};
+
+const TUTORIAL_CENTER_CARD: Record<GuideTone, string> = {
+  sea: "bg-[#E0F2F1] dark:bg-teal-950/45",
+  emerald: "bg-[#E8F5E9] dark:bg-emerald-950/45",
+  amber: "bg-[#FFF8E1] dark:bg-amber-950/45",
+  rose: "bg-[#FCE4EC] dark:bg-rose-950/45",
+  violet: "bg-[#F3E5F5] dark:bg-violet-950/45",
+  sky: "bg-[#E3F2FD] dark:bg-sky-950/45",
 };
 
 const CALLOUT_STYLES: Record<TutorialCallout["tone"], string> = {
-  sea: `${GUIDE_TONES.sea.card} text-foreground/90`,
-  emerald: `${GUIDE_TONES.emerald.card} border-2 border-emerald-500/40 text-center text-foreground`,
-  amber: `${GUIDE_TONES.amber.card} text-foreground/90`,
-  rose: `${GUIDE_TONES.rose.card} text-foreground/90`,
-  violet: `${GUIDE_TONES.violet.card} text-foreground/90`,
-  sky: `${GUIDE_TONES.sky.card} text-foreground/90`,
+  sea: "rounded-[6px] border border-[#009688] bg-[#E0F2F1] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-teal-950/40 dark:border-teal-500/70 dark:text-foreground/95",
+  emerald:
+    "rounded-[8px] border-2 border-[#4CAF50] bg-[#E8F5E9] p-3 text-center text-[15px] text-neutral-900 dark:bg-emerald-950/45 dark:border-emerald-500 dark:text-foreground",
+  amber:
+    "rounded-[6px] border border-[#FFA000] bg-[#FFF8DC] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-amber-950/40 dark:border-amber-500/70 dark:text-foreground/95",
+  rose: "rounded-[6px] border border-[#E91E63] bg-[#FCE4EC] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-rose-950/40 dark:border-rose-500/70 dark:text-foreground/95",
+  violet:
+    "rounded-[6px] border border-[#9C27B0] bg-[#F3E5F5] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-violet-950/40 dark:border-violet-500/70 dark:text-foreground/95",
+  sky: "rounded-[6px] border border-[#2196F3] bg-[#E3F2FD] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-sky-950/40 dark:border-sky-500/70 dark:text-foreground/95",
   danger:
-    "border-rose-700 bg-rose-600 text-white text-center font-semibold dark:border-rose-500 dark:bg-rose-700",
-};
-
-const SECTION_SPAN_CLASSES: Record<1 | 2 | 3, string> = {
-  1: "",
-  2: "sm:col-span-2 lg:col-span-2",
-  3: "sm:col-span-2 lg:col-span-3",
-};
-
-const SECTION_LIST_GRID_CLASSES: Record<1 | 2 | 3, string> = {
-  1: "space-y-1",
-  2: "grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5",
-  3: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-1.5",
+    "rounded-[6px] bg-[#C62828] p-3 text-center text-[14px] font-bold leading-[1.7] text-white dark:bg-[#B71C1C]",
 };
 
 const CARD_GRID_CLASSES: Record<2 | 3, string> = {
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-3",
+  2: "grid-cols-1 min-[360px]:grid-cols-2",
+  3: "grid-cols-2 sm:grid-cols-3",
 };
 
 function RichText({ text }: { text: string }) {
@@ -133,7 +114,7 @@ function RichText({ text }: { text: string }) {
 
 function KbdBadge({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+    <kbd className="rounded-[3px] border border-[#ccc] bg-[#eee] px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-900 dark:border-white/20 dark:bg-white/10 dark:text-foreground">
       {children}
     </kbd>
   );
@@ -159,65 +140,24 @@ function KbdText({ text, keys }: { text: string; keys: string[] }) {
   );
 }
 
-function GuideSectionCard({ section }: { section: GuideSection }) {
-  const tone = GUIDE_TONES[section.tone];
-  const span = section.colSpan ?? 1;
-  return (
-    <div
-      className={cn(
-        "rounded-xl border p-3 sm:p-3.5",
-        tone.card,
-        SECTION_SPAN_CLASSES[span],
-      )}
-    >
-      <h3
-        className={cn(
-          "text-[13px] font-semibold flex items-center gap-1.5 mb-1.5",
-          tone.title,
-        )}
-      >
-        <span>{section.icon}</span>
-        <span>{section.title}</span>
-      </h3>
-      <ul
-        className={cn(
-          "text-[12px] leading-relaxed text-foreground/85",
-          SECTION_LIST_GRID_CLASSES[span],
-        )}
-      >
-        {section.items.map((item, idx) => (
-          <li key={idx} className="flex items-start gap-1.5">
-            <span className="shrink-0 font-semibold text-muted-foreground">
-              {section.ordered ? `${idx + 1}.` : "•"}
-            </span>
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 // The Navigation Guide and the Trade Strategy Advice are the same modal
-// around different structured copy from src/lib/game/constants.ts. One
-// wide horizontal component, two call sites.
+// around different text: a title, an icon, and a block of tier aware copy
+// from src/lib/game/constants.ts. One component, two call sites.
 export function TextModal({
   open,
   onOpenChange,
   title,
   description,
   icon,
-  document,
   text,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
-  // Read by screen readers only; the visible content is the guide itself.
+  // Read by screen readers only; the visible content is the text itself.
   description: string;
   icon: React.ReactNode;
-  document?: GuideDocument;
-  text?: string;
+  text: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -231,98 +171,10 @@ export function TextModal({
             {description}
           </DialogDescription>
         </DialogHeader>
-        {document ? (
-          <div className="space-y-2.5">
-            {document.overview && (
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.45fr] gap-2.5">
-                <div className="rounded-xl border border-teal-500/20 bg-teal-500/[0.05] p-3 sm:p-3.5 flex flex-col justify-between gap-2">
-                  <div>
-                    <div className="text-[13px] font-semibold text-teal-700 dark:text-teal-300 mb-1">
-                      🌊 These Waters: {document.overview.watersLabel}
-                    </div>
-                    <p className="text-[12px] leading-relaxed text-foreground/85">
-                      {document.overview.watersSummary}
-                    </p>
-                  </div>
-                  <div className="border-t border-teal-500/15 pt-2 text-[12px] text-foreground/90">
-                    <span className="font-semibold">🚢 Objective:</span>{" "}
-                    {document.overview.objective}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-black/10 dark:border-white/10 bg-muted/30 p-3 sm:p-3.5">
-                  <div className="text-[13px] font-semibold mb-2">
-                    {document.overview.phasesTitle}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {document.overview.phases.map((phase) => (
-                      <div
-                        key={phase.step}
-                        className="rounded-lg border border-black/10 dark:border-white/10 bg-background/60 px-2.5 py-2 text-[12px] leading-snug"
-                      >
-                        <div className="font-semibold">
-                          {phase.step}. {phase.label}
-                        </div>
-                        <div className="text-foreground/80 mt-0.5">
-                          {phase.detail}
-                        </div>
-                        {phase.subnote && (
-                          <div className="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
-                            {phase.subnote}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5">
-              {document.sections.map((section) => (
-                <GuideSectionCard key={section.id} section={section} />
-              ))}
-            </div>
-
-            {document.shortcuts && document.shortcuts.length > 0 && (
-              <div className="rounded-xl border border-black/10 dark:border-white/10 bg-muted/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px]">
-                  <span className="font-semibold">⌨️ Shortcuts:</span>
-                  {document.shortcuts.map((s) => (
-                    <span
-                      key={s.keys}
-                      className="inline-flex items-center gap-1 text-foreground/85"
-                    >
-                      <KbdBadge>{s.keys}</KbdBadge>
-                      <span>{s.label}</span>
-                    </span>
-                  ))}
-                </div>
-                {document.closingNote && (
-                  <span className="text-[12px] font-medium text-teal-700 dark:text-teal-300">
-                    {document.closingNote}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <pre className="whitespace-pre-wrap font-sans text-[12.5px] leading-relaxed bg-muted/40 rounded-xl p-4">
-            {text}
-          </pre>
-        )}
-        <div
-          className={cn(
-            "flex items-center gap-3",
-            !document?.shortcuts && document?.closingNote
-              ? "justify-between"
-              : "justify-end",
-          )}
-        >
-          {!document?.shortcuts && document?.closingNote && (
-            <span className="text-xs font-medium text-muted-foreground">
-              {document.closingNote}
-            </span>
-          )}
+        <pre className="whitespace-pre-wrap font-sans text-[12.5px] sm:text-[13px] leading-relaxed bg-muted/40 rounded-lg p-3.5 sm:p-4 max-h-[min(60dvh,calc(86dvh-8.5rem))] overflow-y-auto pm-scroll">
+          {text}
+        </pre>
+        <div className="flex justify-end">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Close
           </Button>
@@ -352,7 +204,7 @@ export function NotificationHistoryModal({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-teal-600 dark:text-teal-400" />
@@ -497,7 +349,7 @@ export function RestartConfirmModal({
           </DialogTitle>
           <DialogDescription>
             Every captain currently in this harbor goes back to round one: Gold,
-            cargo, workers, and ship upgrades all reset. The harbor also
+            cargo, artisans, and ship upgrades all reset. The harbor also
             reopens, so new captains can join again. This can't be undone.
           </DialogDescription>
         </DialogHeader>
@@ -531,7 +383,6 @@ export function TutorialModal({
 }) {
   const [step, setStep] = useState(0);
   const steps = useMemo(() => tutorialSteps(difficulty), [difficulty]);
-  const cfg = useMemo(() => difficultyConfig(difficulty), [difficulty]);
   const total = steps.length;
   const s = steps[step];
   const pct = Math.round(((step + 1) / total) * 100);
@@ -551,211 +402,167 @@ export function TutorialModal({
       }}
     >
       <DialogContent className={TUTORIAL_MODAL_CLASS}>
-        <DialogHeader className="gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-            <DialogTitle className="flex items-center gap-2 text-base leading-tight">
-              <BookOpen className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-              New Player Tutorial
+        <div className="flex min-h-0 flex-col gap-2.5">
+          <DialogHeader className="gap-2">
+            <DialogTitle className="text-base leading-tight pr-8">
+              {s.title}
             </DialogTitle>
-            <Pill tone="sea">
-              {cfg.icon} {cfg.name}
-            </Pill>
-          </div>
-          <DialogDescription className="sr-only">
-            Tutorial step {step + 1} of {total}: {s.title}
-          </DialogDescription>
-          <Progress value={pct} className="h-1.5" />
-        </DialogHeader>
+            <DialogDescription className="sr-only">
+              Tutorial step {step + 1} of {total}: {s.title}
+            </DialogDescription>
+            <Progress value={pct} className="h-1.5" />
+          </DialogHeader>
 
-        <div className="pm-tutorial-body grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)] gap-3 sm:gap-4 items-stretch">
-          <nav
-            aria-label="Tutorial steps"
-            className="pm-tutorial-nav flex flex-row gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
-          >
-            {steps.map((item, idx) => {
-              const active = idx === step;
-              const visited = idx < step;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setStep(idx)}
-                  aria-current={active ? "step" : undefined}
-                  className={cn(
-                    "pm-tutorial-nav-item flex items-center gap-2 rounded-lg border px-2 py-1 text-left text-xs transition-colors shrink-0 lg:shrink lg:w-full cursor-pointer",
-                    active
-                      ? "border-teal-500/40 bg-teal-500/10 font-semibold text-foreground"
-                      : visited
-                        ? "border-transparent bg-muted/40 text-foreground/80 hover:bg-muted/70"
-                        : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
-                      active
-                        ? "pm-grad-primary text-white"
-                        : visited
-                          ? "bg-teal-500/15 text-teal-700 dark:text-teal-300"
-                          : "bg-black/5 dark:bg-white/10 text-muted-foreground",
-                    )}
-                  >
-                    {idx + 1}
-                  </span>
-                  <span className="pm-tutorial-nav-label whitespace-nowrap lg:whitespace-normal leading-tight">
-                    {item.shortTitle}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+          <div className="min-h-0 max-h-[calc(86dvh-10rem)] overflow-y-auto overscroll-contain pm-scroll pr-1 text-[13.5px] leading-relaxed text-foreground/90">
+            <div className="space-y-2">
+              {s.paragraphs.map((p, i) => (
+                <p key={i}>
+                  <RichText text={p} />
+                </p>
+              ))}
+            </div>
 
-          <div className="pm-tutorial-stage rounded-xl border border-black/10 dark:border-white/10 bg-muted/25 p-4 sm:p-5 flex flex-col justify-between gap-3">
-            <div className="space-y-3">
-              <div>
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Step {step + 1} of {total}
-                </div>
-                <h3 className="text-lg font-bold tracking-tight mt-0.5">
-                  {s.title}
-                </h3>
+            {s.subnote && (
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                {s.subnote}
+              </p>
+            )}
+
+            {s.cards && s.cards.length > 0 && (
+              <div
+                className={cn(
+                  "my-3 grid gap-2",
+                  CARD_GRID_CLASSES[s.cardColumns ?? 2],
+                )}
+              >
+                {s.cards.map((card, i) =>
+                  card.icon ? (
+                    <div
+                      key={i}
+                      className={cn(
+                        "rounded-[6px] p-2.5 text-center text-neutral-900 dark:text-foreground",
+                        TUTORIAL_CENTER_CARD[card.tone],
+                      )}
+                    >
+                      <div className="mb-1 text-[22px] leading-none">
+                        {card.icon}
+                      </div>
+                      <div className="text-[13.5px] font-bold">
+                        {card.title}
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-[#444] dark:text-foreground/75">
+                        {card.body}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      key={i}
+                      className={cn(
+                        "rounded-[6px] p-2.5 text-neutral-900 dark:text-foreground",
+                        TUTORIAL_PHASE_CARD[card.tone],
+                      )}
+                    >
+                      <div className="text-[13px] font-bold leading-snug">
+                        {card.title}
+                      </div>
+                      <div className="mt-0.5 text-[12px] leading-snug text-[#444] dark:text-foreground/75">
+                        {card.body}
+                      </div>
+                    </div>
+                  ),
+                )}
               </div>
+            )}
 
-              <div className="space-y-2.5 text-[13.5px] leading-relaxed text-foreground/90">
-                {s.paragraphs.map((p, i) => (
+            {s.bullets && s.bullets.length > 0 && (
+              <ul className="mt-2 list-disc pl-[18px] text-[13.5px] leading-[1.85] space-y-0.5">
+                {s.bullets.map((b, i) => (
+                  <li key={i}>
+                    <RichText text={b} />
+                  </li>
+                ))}
+                {s.kbdHint && (
+                  <li>
+                    <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
+                  </li>
+                )}
+              </ul>
+            )}
+
+            {s.callout && (
+              <div
+                className={cn(
+                  s.callout.tone === "emerald" ? "mt-3.5" : "my-2.5",
+                  CALLOUT_STYLES[s.callout.tone],
+                )}
+              >
+                {s.callout.body.split("\n").map((line, i) => (
+                  <div key={i}>
+                    <RichText text={line} />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {s.closingParagraphs && s.closingParagraphs.length > 0 && (
+              <div className="mt-2.5 space-y-2 text-[13px] leading-relaxed text-foreground/90">
+                {s.closingParagraphs.map((p, i) => (
                   <p key={i}>
                     <RichText text={p} />
                   </p>
                 ))}
               </div>
+            )}
 
-              {s.subnote && (
-                <p className="text-xs text-muted-foreground">{s.subnote}</p>
-              )}
+            {!s.bullets && s.kbdHint && (
+              <p className="mt-1.5 text-[12px] text-muted-foreground">
+                <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
+              </p>
+            )}
+          </div>
 
-              {s.cards && s.cards.length > 0 && (
-                <div
-                  className={cn(
-                    "grid gap-2.5",
-                    CARD_GRID_CLASSES[s.cardColumns ?? 2],
-                  )}
+          <div>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-2.5 border-t">
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-self-start"
+                disabled={step === 0}
+                onClick={() => setStep((cur) => Math.max(0, cur - 1))}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Back
+              </Button>
+              <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
+                {step + 1} of {total}
+              </span>
+              {isLast ? (
+                <Button
+                  size="sm"
+                  className="justify-self-end pm-grad-primary text-white"
+                  onClick={close}
                 >
-                  {s.cards.map((card, i) => {
-                    const tone = GUIDE_TONES[card.tone];
-                    return (
-                      <div
-                        key={i}
-                        className={cn("rounded-lg border p-3", tone.card)}
-                      >
-                        {card.icon && (
-                          <div className="text-xl mb-1">{card.icon}</div>
-                        )}
-                        <div
-                          className={cn(
-                            "text-[13px] font-semibold",
-                            tone.title,
-                          )}
-                        >
-                          {card.title}
-                        </div>
-                        <div className="text-xs text-foreground/80 mt-0.5">
-                          {card.body}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {s.bullets && s.bullets.length > 0 && (
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {s.bullets.map((b, i) => (
-                    <li
-                      key={i}
-                      className="flex items-start gap-2 rounded-lg border border-black/10 dark:border-white/10 bg-background/60 px-3 py-2 text-[12.5px] leading-snug text-foreground/90"
-                    >
-                      <span className="text-teal-600 dark:text-teal-400 font-bold shrink-0">
-                        •
-                      </span>
-                      <span>
-                        <RichText text={b} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {s.callout && (
-                <div
-                  className={cn(
-                    "rounded-lg border px-3.5 py-2.5 text-[13px] leading-relaxed",
-                    CALLOUT_STYLES[s.callout.tone],
-                  )}
+                  🚢 Set Sail!
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="justify-self-end pm-grad-primary text-white"
+                  onClick={() => setStep((cur) => cur + 1)}
                 >
-                  {s.callout.body.split("\n").map((line, i) => (
-                    <div key={i}>
-                      <RichText text={line} />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {s.closingParagraphs && s.closingParagraphs.length > 0 && (
-                <div className="space-y-2 text-[13px] leading-relaxed text-foreground/90">
-                  {s.closingParagraphs.map((p, i) => (
-                    <p key={i}>
-                      <RichText text={p} />
-                    </p>
-                  ))}
-                </div>
+                  Continue <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
               )}
             </div>
 
-            {s.kbdHint && (
-              <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5 pt-2 border-t border-black/10 dark:border-white/10">
-                <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t">
-          <button
-            type="button"
-            onClick={close}
-            className="text-xs text-muted-foreground/80 hover:text-foreground underline underline-offset-2 cursor-pointer"
-          >
-            Skip tutorial
-          </button>
-          <div className="flex items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={step === 0}
-              onClick={() => setStep((cur) => Math.max(0, cur - 1))}
-            >
-              <ChevronLeft className="h-3.5 w-3.5" /> Back
-            </Button>
-            <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-              {step + 1} of {total}
-            </span>
-            {isLast ? (
-              <Button
-                size="sm"
-                className="pm-grad-primary text-white"
+            <div className="text-center mt-1.5">
+              <button
+                type="button"
                 onClick={close}
+                className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2 cursor-pointer"
               >
-                🚢 Set Sail!
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                className="pm-grad-primary text-white"
-                onClick={() => setStep((cur) => cur + 1)}
-              >
-                Continue <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            )}
+                Skip tutorial
+              </button>
+            </div>
           </div>
         </div>
       </DialogContent>
@@ -995,7 +802,7 @@ export function PlayerDetailModal({
 
                 <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
                   <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    👥 Workers
+                    👥 Artisans
                   </h4>
                   {workerGroups.every((g) => g.list.length === 0) ? (
                     <p className="text-xs text-muted-foreground">

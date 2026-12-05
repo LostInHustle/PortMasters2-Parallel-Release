@@ -391,14 +391,14 @@ export const BOONS_TIER0: Boon[] = [
     id: "silk_wind",
     name: "Silk Winds",
     icon: "🌬️",
-    desc: "Transport cost for Silk & Silk products is halved this round.",
+    desc: "Freight for Silk & Silk products is halved this round.",
     modifiers: { transport_silk_discount: 0.5 },
   },
   {
     id: "favorable_tides",
     name: "Favorable Tides",
     icon: "🌊",
-    desc: "Base transport cost reduced by 4 Gold this round.",
+    desc: "Base freight reduced by 4 Gold this round.",
     modifiers: { transport_flat_discount: 4 },
   },
   {
@@ -412,7 +412,7 @@ export const BOONS_TIER0: Boon[] = [
     id: "artisan_inspiration",
     name: "Artisan's Inspiration",
     icon: "🔨",
-    desc: "All workers produce +1 extra item this round.",
+    desc: "All artisans produce +1 extra item this round.",
     modifiers: { worker_bonus_production: 1 },
   },
   {
@@ -440,7 +440,7 @@ export const BOONS_TIER0: Boon[] = [
     id: "master_apprentice",
     name: "Master's Apprentice",
     icon: "🎓",
-    desc: "All worker wages are halved this round.",
+    desc: "All artisan wages are halved this round.",
     modifiers: { hire_discount: 0.5 },
   },
 ];
@@ -510,13 +510,13 @@ export const MODULES_TIER0: Module[] = [
     id: "bulk_hauler",
     name: "Bulk Hauler Rigging",
     icon: "🏗️",
-    desc: "Transport cost −1 per item. Ship upgrades cost +15 Gold.",
+    desc: "Freight −1 Gold per item. Ship upgrades cost +15 Gold.",
   },
   {
     id: "artisans_workshop",
     name: "Artisan's Workshop",
     icon: "🛠️",
-    desc: "Workers produce +1 item. Wages +20%.",
+    desc: "Artisans produce +1 item. Wages +20%.",
   },
   {
     id: "tax_evasion",
@@ -528,7 +528,7 @@ export const MODULES_TIER0: Module[] = [
     id: "silk_monopoly",
     name: "Silk Road Monopoly",
     icon: "👘",
-    desc: "Silk transport cost is 0. Silk product orders yield +20% reward.",
+    desc: "Freight on Silk & Silk products is 0. Silk & Silk product orders yield +20% reward.",
   },
   {
     id: "brokers_network",
@@ -540,13 +540,13 @@ export const MODULES_TIER0: Module[] = [
     id: "salvage_crane",
     name: "Salvage Crane",
     icon: "♻️",
-    desc: "30% chance to refund transport cost on order complete.",
+    desc: "30% chance to refund freight on order complete.",
   },
   {
     id: "overdrive_engine",
     name: "Overdrive Engine",
     icon: "⚙️",
-    desc: "Transport cost −5 Gold. Maintenance +10 Gold.",
+    desc: "Freight −5 Gold. Maintenance +10 Gold.",
   },
 ];
 
@@ -556,7 +556,7 @@ export const MODULES_TIER1: Module[] = [
     id: "bureau_token",
     name: "Maritime Bureau Token",
     icon: "🎫",
-    desc: "Charter goods (Porcelain Clay, Copper Ore and their products) pay +10% on orders.",
+    desc: "Charter goods (Porcelain Clay, Copper Ore, Bronze Mirror, Celadon Ware) pay +10% on orders.",
   },
   {
     id: "kiln_cellar",
@@ -751,14 +751,20 @@ export type TutorialStep = {
   kbdHint?: { keys: string[]; text: string };
 };
 
+export type GuideTab = {
+  id: string;
+  label: string;
+};
+
 export type GuideSection = {
   id: string;
+  tab?: string;
   icon: string;
   title: string;
   tone: GuideTone;
   items: string[];
   ordered?: boolean;
-  /** Desktop grid column span (defaults to 1). */
+  /** Desktop grid column span inside its tab/grid (defaults to 1). */
   colSpan?: 1 | 2 | 3;
 };
 
@@ -770,6 +776,7 @@ export type GuidePhaseSummary = {
 };
 
 export type GuideDocument = {
+  tabs?: GuideTab[];
   overview?: {
     watersLabel: string;
     watersSummary: string;
@@ -785,15 +792,21 @@ export type GuideDocument = {
 export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
   const cfg = difficultyConfig(difficulty);
   const mandates = mandateRounds(cfg);
+  const maxTier = Math.max(0, ...Object.keys(cfg.tierUnlock).map(Number));
+  const unlockedWages = WORKER_TYPES.filter((w) => w.tier <= maxTier).map(
+    (w) => w.wage,
+  );
+  const minWage = Math.min(...unlockedWages);
+  const maxWage = Math.max(...unlockedWages);
   return [
     {
       id: "welcome",
       shortTitle: "Welcome aboard",
       title: "⚓ Welcome aboard",
       paragraphs: [
-        `${APP_NAME} puts you on the ancient Silk Road. ${cfg.rounds} voyages, limited Gold, and a lot of merchants trying to outmaneuver you at every port.`,
+        `${APP_NAME} puts you on the ancient Silk Road. ${cfg.rounds} rounds, limited Gold, and rival merchants competing at every port.`,
         `These waters are **${cfg.name}**: ${cfg.tagline}`,
-        `The rules are easy to pick up, but money is tight early on and a string of bad calls compounds quickly. This covers the four things that catch new players out most.`,
+        `The rules are easy to pick up, but money is tight early on and a string of bad calls compounds quickly. This covers the basics that catch new captains out most.`,
       ],
       subnote: "Two minutes to read. Saves a lot of frustrated restarts.",
     },
@@ -802,17 +815,17 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       shortTitle: "Sea Master & solvency",
       title: "🏆 What you're playing for",
       paragraphs: [
-        `After ${cfg.rounds} voyages, the player with the highest score wins the title of **Sea Master**. Score comes from trade profits and fulfilled orders.`,
-        `One rule overrides everything else: **do not go bankrupt**. Hit zero Gold and the game ends immediately. There is no coming back from it.`,
+        `After ${cfg.rounds} rounds, the captain with the highest Reputation wins the title of **Sea Master**. Reputation comes from trading profits, completed orders, and helping other captains.`,
+        `One rule overrides everything else: **do not go bankrupt**. Hit zero Gold when bills come due and your voyage ends immediately. There is no coming back from it.`,
         `Starting Gold is **${cfg.startingGold}**. That is enough to get going, but not enough to be careless with.`,
       ],
     },
     {
       id: "phases",
-      shortTitle: "How a voyage works",
-      title: "🔄 How a voyage works",
+      shortTitle: "How a round works",
+      title: "🔄 How a round works",
       paragraphs: [
-        `Each of the ${cfg.rounds} voyages runs through four core phases in order, with a quick bartering window right after buying:`,
+        `Each of the ${cfg.rounds} rounds opens with a Boon draft and runs through four core phases, with Bartering and Artisan Crew in between:`,
       ],
       cardColumns: 3,
       cards: [
@@ -827,24 +840,29 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
           tone: "amber",
         },
         {
+          title: "👥 Crew",
+          body: "Hire artisans and assign tasks",
+          tone: "sea",
+        },
+        {
           title: "2️⃣ Trade",
           body: "Sell to waiting buyers",
           tone: "sky",
         },
         {
           title: "3️⃣ Settle",
-          body: "Production lands, bills come due",
+          body: "Goods arrive, pirates roll, bills come due",
           tone: "amber",
         },
         {
           title: "4️⃣ Upgrade",
-          body: "Improve your ship",
+          body: "Upgrade your ship and rig modules",
           tone: "rose",
         },
       ],
       kbdHint: {
         keys: ["Ctrl+N"],
-        text: "Ctrl+N moves you between phases without clicking.",
+        text: "Ctrl+N advances to the next phase without clicking.",
       },
     },
     {
@@ -852,12 +870,12 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       shortTitle: "Phase 1: Buying",
       title: "🏪 Phase 1: Buying",
       paragraphs: [
-        `The port market has Hemp, Silk, and Tea at prices that shift every voyage. Buy now, barter if you need to, then sell in Phase 2. That is the core loop.`,
-        `One thing worth knowing about: the **Broker**. Pay a small fee for a demand rumor and a specific trade order is *guaranteed* to appear when Phase 2 opens. Useful when you have stocked a particular good and want to make sure a buyer shows up.`,
+        `The port market opens with Hemp, Silk, and Tea${maxTier >= 1 ? " (with rarer Charter goods unlocking later in the voyage)" : ""} at prices that shift every round. Buy now, barter if you need to, then sell in Phase 2. That is the core loop.`,
+        `One thing worth knowing about: the **Broker**. Pay a small fee for a demand rumor and a matching trade order is *guaranteed* to appear when Phase 2 opens. Useful when you have stocked a particular good and want to make sure a buyer shows up.`,
       ],
       callout: {
         tone: "amber",
-        body: "💡 For the first two or three voyages, stick to raw materials. They sell the same voyage you buy them. No waiting and no risk.",
+        body: "💡 For the first two or three rounds, stick to raw materials. They sell the same round you buy them. No waiting and no risk.",
       },
     },
     {
@@ -865,7 +883,7 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       shortTitle: "Bartering",
       title: "🤝 Bartering",
       paragraphs: [
-        `Right after buying, there's a short window where captains can trade directly with each other instead of through the market. Post an offer, like Hemp you don't need for Silk you do, and any other captain in the harbor can take it with one click.`,
+        `Right after buying, there's a short window where captains can trade directly with each other instead of through the market. Post an offer, like Hemp you don't need for Silk you do, and any other captain in the harbor can accept it with one click.`,
         `It is the easiest way to recover from a bad draw. All Tea and no Silk, with a Sachet order already on the board? Someone else in the harbor has probably drawn the opposite problem.`,
       ],
       callout: {
@@ -881,16 +899,16 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       shortTitle: "Phase 2: Orders",
       title: "📋 Phase 2: Filling orders",
       paragraphs: [
-        `Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the shipping fee. Your take is whatever is left after fees and tax.`,
+        `Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the freight cost. Your net gain is whatever is left after freight and tax.`,
         `You can fill as many orders as your cargo allows in a single phase.`,
       ],
       callout: {
         tone: "sky",
-        body: "📌 **Finished goods** (Fabric, Silk Garment, Sachet) pay two to three times more than raw materials. The catch is they need artisans, and artisans take a full voyage to deliver. That is covered next.",
+        body: `📌 **Finished goods** (Linen Clothes, Cotton Clothes, Brocade, Sachet${maxTier >= 1 ? ", plus Charter specialties later on" : ""}) pay two to three times more than raw materials. The catch is they need artisans, and goods queued this round finish in Phase 3, ready to sell next round.`,
       },
       closingParagraphs: mandates.length
         ? [
-            `📜 On voyage${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a **mandate**: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than a single hold carries, so plan to barter or borrow to fill it.`,
+            `📜 On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a **mandate**: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than a single hold carries, so plan to barter or borrow to fill it.`,
           ]
         : undefined,
     },
@@ -903,10 +921,10 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       ],
       callout: {
         tone: "danger",
-        body: "Assign a task this voyage.\nThe goods are ready next voyage, not this one.",
+        body: "Assign a task this round.\nFinished goods arrive at Phase 3, ready to sell next round.",
       },
       closingParagraphs: [
-        `Weavers (8g), Master Weavers (12g), and Sachet Makers (20g) all charge wages **every voyage**, even when idle. Only hire once you have enough Gold to cover at least two rounds of wages alongside your other bills.`,
+        `Weavers (8 Gold), Master Weavers (12 Gold), and Sachet Makers (20 Gold)${maxTier >= 1 ? " plus Charter artisans unlocked later" : ""} all charge wages **every round**, even when idle. Only hire once you have enough Gold to cover at least two rounds of wages alongside your other bills.`,
       ],
     },
     {
@@ -914,7 +932,7 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       shortTitle: "Pirates at Phase 3",
       title: "🏴‍☠️ Pirates at Phase 3",
       paragraphs: [
-        `Before the bills below come due each voyage, there's ${raidCopy(cfg)} that pirates find your ship and take every coin you're carrying.`,
+        `Before the bills below come due each round, there's ${raidCopy(cfg)} that pirates find your ship and take every coin you're carrying.`,
         `You get one choice before that roll happens: hire an escort for ${escortPct(cfg)} of your current Gold and sail through guaranteed safe, or set sail anyway and keep the Gold if the pirates don't show.`,
         ...(cfg.brokerCorruption
           ? [
@@ -937,18 +955,18 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
         {
           icon: "🔧",
           title: "Ship Maintenance",
-          body: `${cfg.maintenance} Gold, every voyage, fixed`,
+          body: `${cfg.maintenance} Gold, every round, fixed`,
           tone: "sky",
         },
         {
           icon: "👥",
           title: "Artisan Wages",
-          body: "8 to 20 Gold per person per voyage",
+          body: `${minWage} to ${maxWage} Gold per artisan per round`,
           tone: "rose",
         },
       ],
       closingParagraphs: [
-        "The **Round End Obligations** panel in the sidebar shows exactly what is owed. Check it before spending anything.",
+        "The **Dues** tab in your status sidebar shows exactly what is owed. Check it before spending anything.",
         "Coming up short isn't the end on its own. Right there on the settlement screen, you can ask another captain in the harbor for a loan, and they can send it to you on the spot if they've got the Gold to spare. Just repay it before the voyage's last round ends, or it comes out of your funds automatically and goes straight to them.",
       ],
     },
@@ -960,7 +978,7 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       bullets: [
         "Start with raw material orders. Fast money, no complications.",
         "Always keep at least **30 Gold above** what Phase 3 will cost you.",
-        "Hire artisans only when you can cover **two full voyages of wages**.",
+        "Hire artisans only when you can cover **two full rounds of wages**.",
         "Phase 4 ship upgrades compound quickly. Do not skip them.",
         "Caught short by pirates or a bad round? Ask the harbor for a loan before you assume the voyage is over.",
         "Every voyage's final Reputation becomes Renown on your account, forever, win or lose. Check your Captain's Legacy any time from the Lobby.",
@@ -980,19 +998,58 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
 export function guideSections(difficulty: Difficulty): GuideDocument {
   const cfg = difficultyConfig(difficulty);
   const mandates = mandateRounds(cfg);
+  const maxTier = Math.max(0, ...Object.keys(cfg.tierUnlock).map(Number));
+  const rawList = [
+    ...RESOURCES_TIER0,
+    ...(maxTier >= 1 ? RESOURCES_TIER1 : []),
+    ...(maxTier >= 2 ? RESOURCES_TIER2 : []),
+  ]
+    .map(
+      (r) =>
+        `${r} (${COMMODITIES[r].basePrice[0]} to ${COMMODITIES[r].basePrice[1]}💰)`,
+    )
+    .join(", ");
+  const productList = [
+    ...PRODUCTS_TIER0,
+    ...(maxTier >= 1 ? PRODUCTS_TIER1 : []),
+    ...(maxTier >= 2 ? PRODUCTS_TIER2 : []),
+  ]
+    .map((p) => `${p} (${PRODUCT_PRICES[p][0]} to ${PRODUCT_PRICES[p][1]}💰)`)
+    .join(", ");
+  const workerSummary = WORKER_TYPES.filter((w) => w.tier <= maxTier).map(
+    (w) => {
+      const crafts = Object.entries(RECIPES)
+        .filter(
+          ([, r]) =>
+            r.worker_type === w.id ||
+            (w.id === "master" && r.worker_type === "weaver"),
+        )
+        .map(([name]) => name)
+        .join(", ");
+      const unlockNote =
+        w.tier > 0 ? ` (unlocks Round ${cfg.tierUnlock[w.tier]})` : "";
+      return `${w.label} (${w.wage} Gold/Round${unlockNote}): Makes ${crafts}`;
+    },
+  );
   return {
+    tabs: [
+      { id: "basics", label: "Basics" },
+      { id: "trade", label: "Trade & Risk" },
+      { id: "harbor", label: "Harbor" },
+      { id: "loans", label: "Loans & Legacy" },
+    ],
     overview: {
       watersLabel: `${cfg.icon} ${cfg.name}`,
       watersSummary: cfg.summary,
-      objective: `Travel ${cfg.rounds} voyages, accumulate wealth and reputation!`,
-      phasesTitle: "🌊 Voyage Phases",
+      objective: `Play ${cfg.rounds} rounds, accumulate wealth and Reputation!`,
+      phasesTitle: "🌊 Round Phases",
       phases: [
         {
           step: "1",
           label: "Port Purchase",
           detail: "buy resources at ports (plus Broker rumors)",
           subnote:
-            "↳ Bartering window opens right after, before Trade Transaction",
+            "↳ Each round opens with a Boon draft; Bartering and Artisan Crew follow buying",
         },
         {
           step: "2",
@@ -1003,68 +1060,66 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
           step: "3",
           label: "Settlement",
           detail:
-            "pirates may strike first, then wages and maintenance come due (ask for a loan if you're short)",
+            "production lands, pirates may strike, then wages and maintenance come due (ask for a loan if you're short)",
         },
         {
           step: "4",
-          label: "Upgrade",
-          detail: "improve ships and install modules",
+          label: "Shipyard & Modules",
+          detail: "upgrade ship and draft or swap modules",
         },
       ],
     },
     sections: [
       {
         id: "goods",
+        tab: "basics",
         icon: "📦",
         title: "Goods System",
         tone: "emerald",
-        items: [
-          "Raw Materials: Hemp (3 to 6💰), Silk (6 to 10💰), Tea (10 to 14💰)",
-          "Finished Goods: Linen Clothes (30 to 42💰), Cotton Clothes (50 to 65💰), Brocade (70 to 90💰), Sachet (95 to 120💰)",
-        ],
+        items: [`Raw Materials: ${rawList}`, `Finished Goods: ${productList}`],
       },
       {
         id: "workers",
+        tab: "basics",
         icon: "👥",
-        title: "Worker System",
+        title: "Artisan System",
         tone: "sea",
-        items: [
-          "Weaver (8 Gold/Round): Makes Linen or Cotton Clothes",
-          "Master (12 Gold/Round): Makes Linen, Cotton or Brocade",
-          "Sachet Maker (20 Gold/Round): Makes Sachets",
-        ],
+        items: workerSummary,
       },
       {
         id: "taxes",
+        tab: "basics",
         icon: "🧾",
         title: "Tax System",
         tone: "rose",
         items: [
-          "VAT: 5% on finished product profit margin",
-          "Income Tax: 10% on voyage net profit",
+          "VAT: 5% on finished product profit margin (Imperial Mandates are exempt)",
+          "Income Tax: 10% on round net profit",
         ],
       },
       {
         id: "modules",
+        tab: "basics",
         icon: "🔧",
-        title: "Ship Modules (NEW!)",
+        title: "Ship Modules",
         tone: "sky",
         items: [
           "Phase 4: Upgrade your ship to unlock Module Slots",
           "Draft powerful modules to create unique synergies",
-          "Swap modules to adapt to your current run!",
+          "Swap modules (once per round) to adapt to your current run!",
         ],
       },
       {
         id: "broker",
+        tab: "trade",
         icon: "🔮",
-        title: "Broker's Whisper",
+        title: "Broker's Whisper & Favor",
         tone: "violet",
         items: [
           'Phase 1: Click "Broker\'s Rumor Board" to open the window',
-          'Spend 5 Gold to buy a "rumor" about Phase 2 demand',
-          "Revealed intel guarantees matching orders will appear",
-          "A rumor is always true and always delivered, on every tier",
+          'Spend 5 Gold (2 Gold with Broker\'s Network) to reveal a "rumor" about Phase 2 demand',
+          "Revealed intel guarantees a matching order appears in Phase 2, always true on every tier",
+          `Renown Level ${BROKERS_FAVOR_UNLOCK_LEVEL}+ unlocks Broker's Favor: summon one guaranteed buyer per voyage`,
           ...(cfg.brokerCorruption
             ? [
                 "Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid risk rises, and the log tells you when",
@@ -1074,6 +1129,7 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "pirates",
+        tab: "trade",
         icon: "🏴‍☠️",
         title: "Pirates and Escorts",
         tone: "rose",
@@ -1085,12 +1141,13 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "bartering",
+        tab: "trade",
         icon: "🤝",
         title: "Bartering",
         tone: "amber",
-        colSpan: 2,
+        colSpan: mandates.length ? 1 : 2,
         items: [
-          "Right after Phase 1, before Phase 2 opens: trade directly with the other captains in your harbor",
+          "Right after Phase 1, before Artisan Crew opens: trade directly with the other captains in your harbor",
           "Post what you have and what you want for it; anyone can accept it with one click",
           "An offer can't be an item for itself, and both amounts must be whole numbers of at least 1",
           "You can never offer more than you currently own, it's set aside the moment you post, and returned to you if you cancel or nobody takes it",
@@ -1099,6 +1156,7 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "docks",
+        tab: "harbor",
         icon: "📣",
         title: "Word on the Docks",
         tone: "emerald",
@@ -1109,7 +1167,20 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
         ],
       },
       {
+        id: "tidewatch",
+        tab: "harbor",
+        icon: "🌊",
+        title: "Tidewatch Alerts",
+        tone: "sky",
+        items: [
+          `Once everyone in the harbor's own Reputation adds up past ${TIDEWATCH_SURGE_THRESHOLD}, the harbor takes notice of a bustling crew`,
+          "From the next Port Purchase onward, every captain's board gets one extra cargo lot, for the rest of the voyage",
+          "This never changes your voyage length or which tier's goods you see, only how busy the market gets",
+        ],
+      },
+      {
         id: "convoy",
+        tab: "harbor",
         icon: "⚓",
         title: "Convoy Ventures",
         tone: "sea",
@@ -1126,22 +1197,11 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
         ],
       },
       {
-        id: "tidewatch",
-        icon: "🌊",
-        title: "Tidewatch Alerts",
-        tone: "sky",
-        items: [
-          `Once everyone in the harbor's own Reputation adds up past ${TIDEWATCH_SURGE_THRESHOLD}, the harbor takes notice of a bustling crew`,
-          "From the next Port Purchase onward, every captain's board gets one extra cargo lot, for the rest of the voyage",
-          "This never changes your voyage length or which tier's goods you see, only how busy the market gets",
-        ],
-      },
-      {
         id: "aid",
+        tab: "loans",
         icon: "🆘",
         title: "Financial Aid",
         tone: "amber",
-        colSpan: 2,
         items: [
           "Can't cover this round's wages or maintenance? Ask the harbor for a loan, right on the settlement screen",
           "Any captain with enough Gold can lend it to you on the spot; it's in your hands immediately",
@@ -1151,24 +1211,11 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
         ],
       },
       {
-        id: "legacy",
-        icon: "⭐",
-        title: "Captain's Legacy",
-        tone: "amber",
-        items: [
-          "Every voyage's final Reputation becomes Renown XP on your account the moment the voyage ends, win or lose",
-          "Renown is permanent: it survives a restart and carries into every future voyage, in any harbor, unlike Gold, cargo, and ship level",
-          "Each Renown level grants a small Gold bonus at the start of your next fresh voyage",
-          "Whoever ends a voyage with the highest Reputation among everyone who reached the endgame screen is crowned Sea Master",
-          "Check your current Renown level, title, and Sea Master crowns any time from the Lobby",
-        ],
-      },
-      {
         id: "backing",
+        tab: "loans",
         icon: "🛡️",
         title: "Backing",
         tone: "violet",
-        colSpan: mandates.length ? 2 : 3,
         items: [
           "Every outstanding loan in your harbor is visible on the settlement screen, to everyone, not just the lender and borrower",
           "A third captain can back one: pledge some of their own Gold as a safety net for the lender, escrowed the instant they pledge it",
@@ -1177,15 +1224,31 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
           "One backer per loan; you can't back a loan you're the lender or borrower on yourself",
         ],
       },
+      {
+        id: "legacy",
+        tab: "loans",
+        icon: "⭐",
+        title: "Captain's Legacy",
+        tone: "amber",
+        colSpan: 2,
+        items: [
+          "Every voyage's final Reputation becomes Renown XP on your account the moment the voyage ends, win or lose",
+          "Renown is permanent: it survives a restart and carries into every future voyage, in any harbor, unlike Gold, cargo, and ship level",
+          "Each Renown level grants a small Gold bonus at the start of your next fresh voyage",
+          "Whoever ends a voyage with the highest Reputation among everyone who reached the endgame screen is crowned Sea Master",
+          "Check your current Renown level, title, and Sea Master crowns any time from the Lobby",
+        ],
+      },
       ...(mandates.length
         ? [
             {
               id: "mandates",
+              tab: "trade",
               icon: "📜",
               title: "Imperial Mandates",
               tone: "amber" as const,
               items: [
-                `On voyage${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward`,
+                `On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward`,
                 "A mandate is the only order exempt from VAT",
                 "Every captain in the harbor is dealt the same mandate, so it is a race",
               ],
@@ -1196,9 +1259,8 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
     shortcuts: [
       { keys: "Ctrl+S", label: "Save Game" },
       { keys: "Ctrl+N", label: "Next Phase" },
-      { keys: "Ctrl+H", label: "Manage Workers" },
       { keys: "Ctrl+R", label: "Restart" },
-      { keys: "F1", label: "Instructions" },
+      { keys: "F1", label: "Guide" },
     ],
     closingNote: "⚓ Bon Voyage and Good Luck!",
   };
@@ -1206,47 +1268,56 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
 
 export function tipsSections(difficulty: Difficulty): GuideDocument {
   const cfg = difficultyConfig(difficulty);
+  const maxTier = Math.max(0, ...Object.keys(cfg.tierUnlock).map(Number));
   return {
+    tabs: [
+      { id: "economy", label: "Buying & Trade" },
+      { id: "risk", label: "Risk & Aid" },
+    ],
     sections: [
       {
         id: "finance",
+        tab: "economy",
         icon: "💰",
         title: "Financial Management",
         tone: "emerald",
         ordered: true,
         items: [
           "Always maintain reserve funds for expenses",
-          "Maintenance + Wages are fixed rounds costs",
+          "Maintenance + Wages are fixed round costs",
           "Calculate total expenditure before buying",
         ],
       },
       {
         id: "workers",
+        tab: "economy",
         icon: "👥",
-        title: "Worker Management",
+        title: "Artisan Management",
         tone: "sea",
         ordered: true,
         items: [
-          `Weaver Wage: ${WAGES.weaver} Gold / Round`,
-          `Master Wage: ${WAGES.master} Gold / Round`,
-          `Maker Wage: ${WAGES.sachet_maker} Gold / Round`,
+          ...WORKER_TYPES.filter((w) => w.tier <= maxTier).map(
+            (w) => `${w.label} Wage: ${w.wage} Gold / Round`,
+          ),
           "Hire only as needed",
         ],
       },
       {
         id: "buying",
+        tab: "economy",
         icon: "🛒",
         title: "Buying Strategy",
         tone: "sky",
         ordered: true,
         items: [
-          "Reserve funds for maintenance+wages first",
+          "Reserve funds for maintenance + wages first",
           "Select goods with high value for money",
           "Prioritize port specialties + revealed intel",
         ],
       },
       {
         id: "broker",
+        tab: "economy",
         icon: "🔮",
         title: "Broker's Whisper Strategy",
         tone: "violet",
@@ -1259,18 +1330,20 @@ export function tipsSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "bartering",
+        tab: "economy",
         icon: "🔄",
         title: "Bartering Strategy",
         tone: "amber",
         ordered: true,
         items: [
           "Trade away surplus raw materials for the one you're actually short on",
-          "A modest Gold offer can secure a needed item faster than waiting on next voyage's market",
+          "A modest Gold offer can secure a needed item faster than waiting on next round's market",
           "Cancel an offer that's sitting unclaimed if you'd rather keep the material yourself",
         ],
       },
       {
         id: "trading",
+        tab: "economy",
         icon: "🤝",
         title: "Trading Strategy",
         tone: "emerald",
@@ -1283,6 +1356,7 @@ export function tipsSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "risk",
+        tab: "risk",
         icon: "⚠️",
         title: "Risk Control",
         tone: "rose",
@@ -1295,6 +1369,7 @@ export function tipsSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "pirates",
+        tab: "risk",
         icon: "🏴‍☠️",
         title: "Pirates and Escorts",
         tone: "rose",
@@ -1307,6 +1382,7 @@ export function tipsSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "aid",
+        tab: "risk",
         icon: "🆘",
         title: "Borrowing and Lending",
         tone: "amber",
@@ -1319,11 +1395,11 @@ export function tipsSections(difficulty: Difficulty): GuideDocument {
       },
       {
         id: "backing",
+        tab: "risk",
         icon: "🛡️",
         title: "Backing Strategy",
         tone: "violet",
         ordered: true,
-        colSpan: 3,
         items: [
           "Back a loan you'd have happily lent Gold on yourself; you're taking on the same risk without earning the lender's own full reputation rate",
           "Only pledge what you can afford to lose outright, the same rule as lending directly",

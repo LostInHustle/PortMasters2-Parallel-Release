@@ -1,7 +1,7 @@
 // =====================================================================
-// Quick Start Match end-to-end test: exercises queueing two solo captains
+// Quick Start Match end to end test: exercises queueing two solo captains
 // from the Lobby into a shared harbor, cancelling the queue, and matching a
-// solo captain straight into an existing 1-captain public room.
+// solo captain straight into an existing single captain public room.
 // =====================================================================
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
@@ -52,7 +52,7 @@ export async function run(baseUrl: string): Promise<void> {
     await ctxB.close();
   }
 
-  // Also verify matching into a pre-existing 1-captain open public room.
+  // Also verify matching into a preexisting single captain open public room.
   const hostC = new TestClient(baseUrl);
   const soloD = new TestClient(baseUrl);
   await hostC.register(uniqueUsername("qmC"), "testpass123", "Host Waiting");

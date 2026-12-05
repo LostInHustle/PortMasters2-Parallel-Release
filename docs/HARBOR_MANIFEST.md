@@ -273,7 +273,7 @@ New mechanism. Effort: light. **Shipped.**
 
 **Why this fits.** It is a small, self contained fix to a specific, confirmed detail already sitting in the constants file, the kind of basic accessibility care that costs very little and excludes nobody who does not choose to use it.
 
-**System notes.** Built as `COLORS_COLORBLIND_SAFE` in `src/lib/game/constants.ts`, shaped exactly like the existing `COLORS` constant, anchored on the Okabe and Ito palette so every hue stays distinguishable under the common forms of color vision deficiency, separated by lightness and saturation as well as hue rather than hue alone. `useColorPreference` in `src/lib/useColorPreference.ts` reads and writes the choice to `localStorage`, matching how the onboarding tutorial's own seen flag already persists; a `colorFor` function it returns threads down as an optional prop through every panel that colors a good's name (`GameStatusPanel`, `PlayerDetailModal`, and the Purchase, Barter, Worker, and Orders phase panels), falling back to the plain `COLORS` lookup for any caller that does not pass it. No engine or database change, exactly as proposed.
+**System notes.** Built as `COLORS_COLORBLIND_SAFE` in `src/lib/game/constants.ts`, shaped exactly like the existing `COLORS` constant, anchored on the Okabe and Ito palette so every hue stays distinguishable under the common forms of color vision deficiency, separated by lightness and saturation as well as hue rather than hue alone. `useColorPreference` in `src/lib/useColorPreference.ts` reads and writes the choice to `localStorage`, matching how the onboarding tutorial's own seen flag already persists; a `colorFor` function it returns threads down as an optional prop through every panel that colors a good's name (`GameStatusPanel`, `PlayerDetailModal`, and the Purchase, Barter, Artisan Management, and Orders phase panels), falling back to the plain `COLORS` lookup for any caller that does not pass it. No engine or database change, exactly as proposed.
 
 ### 17. Quick Start Match
 
@@ -289,7 +289,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **System notes.** A thin queue held in memory the same way `startingRooms` and `restartingRooms` already guard against double firing in `src/server/realtime.ts`, matching two waiting captains together and routing both through the existing join flow already defined in `src/app/api/rooms/join/route.ts`.
 
-**As built.** Pure matching and tie-breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring 1-captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** bar with an "Any waters" or tier preference selector and live waiting count.
+**As built.** Pure matching and tie breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring single captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** bar with an "Any waters" or tier preference selector and live waiting count.
 
 ## VI. Reading the room
 
@@ -328,4 +328,4 @@ Three waves, each assuming the ones before it are done or far enough along to sa
 
 **Age cadence.** Does an Age in entry 10 last two weeks or four. That changes how the interval check is tuned, so decide before writing the check.
 
-Three of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, Bilingual Harbor's first pass no longer applies since the entry is dropped, and Quick Start Match caps auto-placement at `QUICK_MATCH_MAX_MEMBERS = 4` while filling 1-captain lone hosts first.
+Three of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, Bilingual Harbor's first pass no longer applies since the entry is dropped, and Quick Start Match caps automatic placement at `QUICK_MATCH_MAX_MEMBERS = 4` while filling single captain lone hosts first.

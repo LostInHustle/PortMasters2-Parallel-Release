@@ -18,10 +18,10 @@ import { parseStatsByDifficulty, type StatsByDifficulty } from "../game/legacy";
 import { hueFromString } from "../publicUser";
 
 export const USER_EXPORT_VERSION = 1 as const;
-export const MAX_IMPORT_USERS = 2000;
+const MAX_IMPORT_USERS = 2000;
 
-export const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
-export const PASSWORD_HASH_REGEX = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
+const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
+const PASSWORD_HASH_REGEX = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 
 const VALID_MERIT_IDS = MERITS.map((m) => m.id) as [MeritId, ...MeritId[]];
 const CHECK_IN_CYCLE_LENGTH = 7;
@@ -97,7 +97,7 @@ const ImportUserSchema = z
       .string()
       .regex(
         PASSWORD_HASH_REGEX,
-        "Invalid passwordHash format (expected 32-hex salt : 128-hex hash)",
+        "Invalid passwordHash format (expected 32 hex salt : 128 hex hash)",
       )
       .optional(),
     password: z

@@ -6,6 +6,7 @@ import {
   Anchor,
   ArrowLeft,
   Ban,
+  Database,
   Download,
   Loader2,
   LogOut,
@@ -292,46 +293,18 @@ export function AdminConsole({
                     : "You can ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                {me.role === "admin" && (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={handleExport}
-                      disabled={exporting}
-                    >
-                      {exporting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Download className="h-3.5 w-3.5" />
-                      )}
-                      Export users
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={() => setImporting(true)}
-                    >
-                      <Upload className="h-3.5 w-3.5" /> Import users
-                    </Button>
-                  </>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={refresh}
-                  disabled={loadingPlayers}
-                  title="Refresh"
-                >
-                  <RefreshCw
-                    className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
-                  />
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-full shrink-0"
+                onClick={refresh}
+                disabled={loadingPlayers}
+                title="Refresh"
+              >
+                <RefreshCw
+                  className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
+                />
+              </Button>
             </div>
 
             <div className="relative mb-3">
@@ -463,21 +436,61 @@ export function AdminConsole({
             )}
           </section>
 
-          <aside className="pm-glass rounded-2xl p-4 flex flex-col min-h-[420px] lg:max-h-[calc(100vh-7rem)] lg:sticky lg:top-20">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold flex items-center gap-2">
-                <ScrollText className="h-4 w-4 text-amber-600 dark:text-amber-400" />{" "}
-                Moderation log
-              </h3>
-              <Pill tone="amber">{entries.length}</Pill>
-            </div>
-            <ModerationLog
-              entries={entries}
-              loading={loadingLog}
-              canClear={me.role === "admin"}
-              onCleared={loadLog}
-            />
-          </aside>
+          <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] min-h-0">
+            {me.role === "admin" && (
+              <section className="pm-glass rounded-2xl p-4 shrink-0">
+                <div className="mb-3">
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <Database className="h-4 w-4 text-teal-600 dark:text-teal-400" />{" "}
+                    Account data
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Export registered accounts to JSON or import a backup.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-lg w-full"
+                    onClick={handleExport}
+                    disabled={exporting}
+                  >
+                    {exporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    Export users
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-lg w-full"
+                    onClick={() => setImporting(true)}
+                  >
+                    <Upload className="h-3.5 w-3.5" /> Import users
+                  </Button>
+                </div>
+              </section>
+            )}
+
+            <aside className="pm-glass rounded-2xl p-4 flex flex-col flex-1 min-h-[380px] lg:min-h-0">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold flex items-center gap-2">
+                  <ScrollText className="h-4 w-4 text-amber-600 dark:text-amber-400" />{" "}
+                  Moderation log
+                </h3>
+                <Pill tone="amber">{entries.length}</Pill>
+              </div>
+              <ModerationLog
+                entries={entries}
+                loading={loadingLog}
+                canClear={me.role === "admin"}
+                onCleared={loadLog}
+              />
+            </aside>
+          </div>
         </div>
 
         <p className="mt-6 text-center text-[11px] text-muted-foreground/80 flex items-center justify-center gap-1.5">

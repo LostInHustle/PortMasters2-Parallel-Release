@@ -79,6 +79,7 @@ These are the systems that make a harbor different from several people playing s
 - **Harbor Watch** gives the host a way to mute one captain's room chat for the rest of the voyage without touching their Gold, cargo, ship, or progress, a much smaller tool than restarting the whole room.
 - **Colorblind Safe Palette** swaps every good's color for a second mapping built around distinguishability under the common forms of color vision deficiency, toggled per player from the game room header and remembered on that device.
 - **Fleet Ticker** is a slim strip pinned under the header, showing every captain's round, phase, Gold, and Reputation at a glance on every screen size, complementing the fuller Harbor Roster rather than replacing it.
+- **Quick Start Match** pairs solo captains straight from the Lobby into an open public harbor (prioritizing lone hosts before fuller rooms, up to four captains) or creates a fresh shared room automatically when two compatible captains are queued.
 - **Direct barter offers** can be addressed to one named captain instead of the whole room. Nobody else sees the offer or can accept it.
 
 ### What carries across voyages
@@ -93,11 +94,11 @@ A voyage resets everything inside it. Three things survive:
 
 Moderation lives at `/admin`, behind the same sign in as the game. There are three roles.
 
-| Role      | How you get it                                                                  | What you can do                                                                              |
-| --------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Player    | Register                                                                        | Play                                                                                         |
-| Moderator | Appointed by the admin from the console                                         | Open the office, search the roster, ban and unban players, read the moderation log           |
-| Admin     | Be the first to present the `ADMIN_KEY` from the server environment at `/admin` | Everything a moderator can, plus appoint and dismiss moderators and delete accounts outright |
+| Role      | How you get it                                                                  | What you can do                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Player    | Register                                                                        | Play                                                                                                                               |
+| Moderator | Appointed by the admin from the console                                         | Open the office, search the roster, ban and unban players, read the moderation log                                                 |
+| Admin     | Be the first to present the `ADMIN_KEY` from the server environment at `/admin` | Everything a moderator can, plus appoint and dismiss moderators, export and import user JSON backups, and delete accounts outright |
 
 There is exactly one admin, and the seat is claimed exactly once. The first account to present the key becomes the admin for good; from then on the key opens nothing, not for another account and not a second time for the admin themselves, so present it from the account you mean to keep. The claim is a single atomic database statement, so two accounts presenting the key in the same instant still produce one admin. Wrong guesses at the key are throttled per account, five within fifteen minutes, so a signed in captain cannot sit there trying keys.
 
@@ -181,7 +182,7 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 | `npm run build`       | `prisma generate` then `next build`.                                                                                                                          |
 | `npm run start`       | Applies pending migrations with `prisma migrate deploy`, then serves the production build. Does not build for you.                                            |
 | `npm run lint`        | ESLint through the flat config in `eslint.config.mjs`.                                                                                                        |
-| `npm test`            | The whole suite, twelve files in sequence.                                                                                                                    |
+| `npm test`            | The whole suite, thirteen files in sequence.                                                                                                                  |
 | `npm run test:e2e`    | The Playwright scenarios against an isolated instance of the app. Slower, and not part of `npm test`.                                                         |
 | `npm run db:push`     | Syncs the schema straight to the database without recording a migration. Fastest way to a working local database.                                             |
 | `npm run db:migrate`  | `prisma migrate dev`. The right tool once you have actually changed `schema.prisma` and want the change recorded. Prompts for a name.                         |
@@ -195,22 +196,23 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 npm test
 ```
 
-That runs all twelve suites in sequence. Each also runs on its own, as `npm run <suite>`:
+That runs all thirteen suites in sequence. Each also runs on its own, as `npm run <suite>`:
 
-| Suite              | What it covers                                                                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `test:unit`        | The pure game rules                                                                                                  |
-| `test:session`     | The game session reducer behind autosave and the ledger                                                              |
-| `test:persistence` | Loading a saved voyage back, including saves written by older versions                                               |
-| `test:barter`      | Posting, accepting and cancelling offers                                                                             |
-| `test:workers`     | Hiring, assigning and paying artisans                                                                                |
-| `test:drafting`    | Boon and module drafting                                                                                             |
-| `test:effects`     | Every boon and every ship module, audited against the live data rather than a hand copied assumption of what they do |
-| `test:integration` | A full voyage, end to end                                                                                            |
-| `test:harbor`      | Harbor Pulse, Word on the Docks, Tidewatch Alerts                                                                    |
-| `test:convoy`      | Convoy venture math and its exploit guards                                                                           |
-| `test:backing`     | Backing resolution, escrow and payout                                                                                |
-| `test:admin`       | The moderation permission matrix, selection eligibility, ban reasons and the admin key throttle                      |
+| Suite              | What it covers                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `test:unit`        | The pure game rules                                                                                                             |
+| `test:session`     | The game session reducer behind autosave and the ledger                                                                         |
+| `test:persistence` | Loading a saved voyage back, including saves written by older versions                                                          |
+| `test:barter`      | Posting, accepting and cancelling offers                                                                                        |
+| `test:workers`     | Hiring, assigning and paying artisans                                                                                           |
+| `test:drafting`    | Boon and module drafting                                                                                                        |
+| `test:effects`     | Every boon and every ship module, audited against the live data rather than a hand copied assumption of what they do            |
+| `test:integration` | A full voyage, end to end                                                                                                       |
+| `test:harbor`      | Harbor Pulse, Word on the Docks, Tidewatch Alerts                                                                               |
+| `test:convoy`      | Convoy venture math and its exploit guards                                                                                      |
+| `test:backing`     | Backing resolution, escrow and payout                                                                                           |
+| `test:admin`       | The moderation permission matrix, selection eligibility, ban reasons, the admin key throttle, and user export/import validation |
+| `test:quickmatch`  | Pure Quick Start matchmaking rules, tier compatibility, room capacity caps, and queue pairing                                   |
 
 They are plain `tsx` scripts sharing a small harness, with no test runner, no database and no live server. Everything they touch is pure logic that imports neither Prisma nor React, which is exactly why the Gold math for convoy and backing was pulled out of the socket closures in `src/server/realtime.ts` and into their own modules: a regression there now shows up in a fast deterministic test instead of only in a live room.
 
@@ -288,7 +290,7 @@ grep -c '"node_modules/lightningcss-' package-lock.json
 
 **A captain who refreshed seems to linger.** Closing a tab does not free the seat immediately. There is a thirty second grace period so a refresh or a flaky connection does not cost someone their spot. A refresh also puts that captain straight back into their own room rather than the Lobby: the active room is read back from durable membership on load (`GET /api/rooms/active`), because the seat surviving is only half of what is needed. The realtime layer builds each checkpoint's required roster from that same membership, so a captain stranded in the Lobby was still being counted and still owed a ready vote they had no way to cast, which froze every other captain in the harbor until they found and rejoined their room by hand.
 
-**Restarting feels like a big hammer.** It is, deliberately. Only the host can do it, it asks for confirmation, and it resets every captain in the room back to round one with Gold, cargo, workers and upgrades wiped. It also reopens the room so captains who could not join mid voyage can join again. That reopening is the real point: `Room.started` is what the join routes check, and for a while nothing in the codebase ever set it back to false, so a restarted room rejected every new captain forever.
+**Restarting feels like a big hammer.** It is, deliberately. Only the host can do it, it asks for confirmation, and it resets every captain in the room back to round one with Gold, cargo, artisans and upgrades wiped. It also reopens the room so captains who could not join mid voyage can join again. That reopening is the real point: `Room.started` is what the join routes check, and for a while nothing in the codebase ever set it back to false, so a restarted room rejected every new captain forever.
 
 **Tunneling through something other than ngrok.** `allowedDevOrigins` in `next.config.ts` covers ngrok's four domains plus `192.*.*.*`, so a tunnel through anything else, or a LAN address outside that range, needs adding to the list or the dev server will refuse cross origin requests for its own `/_next` assets. That `192.*.*.*` entry is also why you can open the dev server from a phone on the same wifi without a tunnel at all.
 

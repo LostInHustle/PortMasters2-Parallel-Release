@@ -4,13 +4,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
 import { WORKER_TYPES } from "@/lib/game/constants";
+import { difficultyConfig, roundsFor } from "@/lib/game/difficulty";
 import {
-  difficultyConfig,
-  escortRateFor,
-  pirateChanceFor,
-  roundsFor,
-} from "@/lib/game/difficulty";
-import {
+  calcEscortCost,
+  calcPirateChance,
   finishSettlement,
   getHireCost,
   hireEscort,
@@ -34,20 +31,14 @@ function PirateAttack({
   game: GameState;
   act: (fn: (g: GameState, logs: string[]) => void) => void;
 }) {
-  const escortCost = Math.floor(game.money * escortRateFor(game.difficulty));
-  // Both the odds and the escort fee follow the room's tier, and a corrupt
-  // broker's leak (see purchaseIntel) is folded into the number shown rather
-  // than hidden, so what the captain reads is the real chance.
+  const escortCost = calcEscortCost(game);
+  // Both the odds and the escort fee follow the room's tier plus any active
+  // boon or module modifier (and any corrupt broker leak), matching the exact
+  // roll in resolvePirateAttack and charge in hireEscort.
   const leak = game.brokerTippedPirates
     ? difficultyConfig(game.difficulty).brokerCorruptionRisk
     : 0;
-  const raidPct = Math.round(
-    Math.min(
-      1,
-      pirateChanceFor(game.difficulty, game.currentRound, game.maxRounds) +
-        leak,
-    ) * 100,
-  );
+  const raidPct = Math.round(calcPirateChance(game) * 1000) / 10;
   return (
     <div className="max-w-xl mx-auto text-center py-4">
       <div className="text-5xl mb-2">🏴‍☠️</div>
@@ -165,7 +156,7 @@ function SettlementBills({
         </h3>
         <div className="flex justify-between text-[13px] py-0.5">
           <span>
-            👥 Worker Wages ({nWorkers} worker{nWorkers !== 1 ? "s" : ""})
+            👥 Artisan Wages ({nWorkers} artisan{nWorkers !== 1 ? "s" : ""})
           </span>
           <span className="font-bold">{wagesDue} Gold</span>
         </div>

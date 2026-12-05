@@ -26,50 +26,51 @@ import type { GameContext, GameState } from "../types";
 import { startPhase1 } from "./market";
 
 function draftBoons(state: GameState): Boon[] {
-  const gs = {
-    money: state.money,
-    inventory: state.inventory,
-    weavers: state.workers.weaver ?? [],
-    master_weavers: state.workers.master ?? [],
-    sachet_makers: state.workers.sachet_maker ?? [],
-    coppersmiths: state.workers.coppersmith ?? [],
-    potters: state.workers.potter ?? [],
-    perfumers: state.workers.perfumer ?? [],
-    jewelers: state.workers.jeweler ?? [],
-  };
+  const totalWorkers = Object.values(state.workers).reduce(
+    (sum, list) => sum + list.length,
+    0,
+  );
+  const finishedCrafters =
+    (state.workers.master?.length ?? 0) +
+    (state.workers.sachet_maker?.length ?? 0) +
+    (state.workers.coppersmith?.length ?? 0) +
+    (state.workers.potter?.length ?? 0) +
+    (state.workers.perfumer?.length ?? 0) +
+    (state.workers.jeweler?.length ?? 0);
   const weightFuncs: Record<string, () => number> = {
     silk_wind: () =>
-      (gs.inventory["Silk"] || 0) > 2 || gs.master_weavers.length > 0
+      (state.inventory["Silk"] || 0) > 2 ||
+      (state.workers.master?.length ?? 0) > 0
         ? 2.5
         : 0.8,
     favorable_tides: () => 1.5,
-    merchant_charm: () => (gs.money > 40 ? 2.0 : 0.5),
-    artisan_inspiration: () =>
-      gs.weavers.length + gs.master_weavers.length + gs.sachet_makers.length > 0
-        ? 3.0
-        : 0.0,
-    emergency_loan: () => (gs.money < 30 ? 4.0 : 0.2),
+    merchant_charm: () => (state.money > 40 ? 2.0 : 0.5),
+    artisan_inspiration: () => (totalWorkers > 0 ? 3.0 : 0.0),
+    emergency_loan: () => (state.money < 30 ? 4.0 : 0.2),
     tax_shelter: () => 1.5,
     hemp_monopoly: () =>
-      (gs.inventory["Hemp"] || 0) < 5 || gs.weavers.length > 0 ? 2.0 : 1.0,
+      (state.inventory["Hemp"] || 0) < 5 ||
+      (state.workers.weaver?.length ?? 0) > 0
+        ? 2.0
+        : 1.0,
     master_apprentice: () => 1.5,
     // Tier 1 unlocks only once the first charter has opened, so a captain
     // who hasn't reached that round yet simply never sees them. Once
     // unlocked, their weights are tuned to the conditions they reward.
-    farsight: () => (gs.money < 40 ? 2.5 : 1.2),
+    farsight: () => (state.money < 40 ? 2.5 : 1.2),
     kiln_and_forge_guild: () =>
-      (gs.inventory["Copper Ore"] ?? 0) > 1 ||
-      (gs.inventory["Porcelain Clay"] ?? 0) > 1
+      (state.inventory["Copper Ore"] ?? 0) > 1 ||
+      (state.inventory["Porcelain Clay"] ?? 0) > 1
         ? 2.8
         : 1.0,
-    frontier_tariff_relief: () =>
-      gs.sachet_makers.length > 0 || gs.master_weavers.length > 0 ? 3.0 : 0.8,
+    frontier_tariff_relief: () => (finishedCrafters > 0 ? 3.0 : 0.8),
     // Tier 2 preferences, same gating contract as tier 1 above.
     exotic_treasures: () =>
-      (gs.inventory["Spices"] ?? 0) > 1 || (gs.inventory["Pearls"] ?? 0) > 1
+      (state.inventory["Spices"] ?? 0) > 1 ||
+      (state.inventory["Pearls"] ?? 0) > 1
         ? 3.0
         : 1.0,
-    deep_sea_escort_pact: () => (gs.money > 60 ? 1.8 : 3.2),
+    deep_sea_escort_pact: () => (state.money > 60 ? 1.8 : 3.2),
     merchants_converge: () => 1.6,
   };
   const available = unlockedBoons(state.difficulty, state.currentRound)

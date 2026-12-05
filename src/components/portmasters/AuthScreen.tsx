@@ -108,8 +108,18 @@ export function AuthScreen({
             }}
           >
             <TabsList className="grid w-full grid-cols-2 mb-5">
-              <TabsTrigger value="login">Sign In</TabsTrigger>
-              <TabsTrigger value="register">Register</TabsTrigger>
+              <TabsTrigger
+                value="login"
+                className="data-[state=active]:text-sky-700 dark:data-[state=active]:text-sky-300"
+              >
+                Sign In
+              </TabsTrigger>
+              <TabsTrigger
+                value="register"
+                className="data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-300"
+              >
+                Register
+              </TabsTrigger>
             </TabsList>
 
             <form onSubmit={submit} className="space-y-4">
@@ -187,7 +197,11 @@ export function AuthScreen({
               <Button
                 type="submit"
                 disabled={loading || !username || !password}
-                className="w-full h-11 pm-grad-primary hover:opacity-95 text-white font-semibold rounded-xl shadow-lg shadow-teal-500/20"
+                className={
+                  mode === "login"
+                    ? "w-full h-11 pm-grad-ocean hover:opacity-95 text-white font-semibold rounded-xl shadow-lg shadow-sky-500/20"
+                    : "w-full h-11 pm-grad-emerald hover:opacity-95 text-white font-semibold rounded-xl shadow-lg shadow-emerald-500/20"
+                }
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
