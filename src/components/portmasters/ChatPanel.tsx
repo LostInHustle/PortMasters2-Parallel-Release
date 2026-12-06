@@ -62,7 +62,8 @@ export function ChatPanel({
   // a render time adjustment rather than in an effect: React throws away the
   // in progress render and immediately rerenders with the new state, instead
   // of committing one pass and then cascading a second one, which is what an
-  // effect calling setState synchronously does (react-hooks/set-state-in-effect).
+  // effect calling setState synchronously does. The React hooks rule against
+  // setting state in an effect exists to prevent exactly that.
   const seedKey = `${mode}:${roomId ?? ""}:${other?.id ?? ""}`;
   const [seed, setSeed] = useState<{
     key: string;

@@ -2,7 +2,7 @@
 // Regression test for the bug this scenario suite exists because of: the
 // "Captain's Ledger" toast used to infer "is there anything new?" by
 // diffing state.logs.length against a remembered count, which silently
-// broke forever once the ledger saturated its 500-entry cap (the length
+// broke forever once the ledger saturated its cap of 500 entries (the length
 // stops growing once one entry is trimmed off the front for every one
 // pushed onto the back). See src/lib/useGameSession.ts and
 // src/components/portmasters/GameRoom.tsx for the fix (state.newLines,
@@ -32,7 +32,7 @@ function buildShortageState(): GameState {
 }
 
 export async function run(baseUrl: string): Promise<void> {
-  suite("E2E: notification survives the 500-entry ledger cap");
+  suite("E2E: notification survives the ledger cap of 500 entries");
 
   const client = new TestClient(baseUrl);
   await client.register(
@@ -59,7 +59,7 @@ export async function run(baseUrl: string): Promise<void> {
     const hireBtn = page.getByRole("button", { name: /Hire Master Weaver/i });
     const dismissBtn = page.getByRole("button", { name: /Dismiss \(12/i });
 
-    await test("push the ledger past its 500-entry cap via real clicks", async () => {
+    await test("push the ledger past its cap of 500 entries via real clicks", async () => {
       // 2 log lines per cycle (hire + dismiss) x 255 = ~510, safely past 500.
       const CYCLES = 255;
       for (let i = 0; i < CYCLES; i++) {

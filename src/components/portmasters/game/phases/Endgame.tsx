@@ -40,7 +40,7 @@ export function Endgame({
   const mine = voyageResult?.standings.find((s) => s.userId === myUserId);
   return (
     <div className="max-w-md mx-auto text-center py-4">
-      <div className="text-2xl font-bold mb-4">🎮 Game Over!</div>
+      <div className="text-2xl font-bold mb-4">🎮 Voyage Complete</div>
       <div className="text-xl font-bold text-teal-700 dark:text-teal-300 my-3 flex items-center justify-center gap-2">
         <Trophy className="h-5 w-5" />
         Final Reputation: {game.score}

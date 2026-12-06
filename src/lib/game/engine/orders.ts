@@ -171,7 +171,7 @@ export function completeOrder(
   }
   let transport = preview.transport;
   if (preview.fleetSaved > 0)
-    logs.push(`⛵ Fleet of Treasures: −${preview.fleetSaved}g freight`);
+    logs.push(`⛵ Fleet of Treasures: ${preview.fleetSaved}g off freight`);
   state.money -= transport;
   state.roundCosts += transport;
   state.totalCosts += transport;

@@ -151,7 +151,7 @@ function endGame(state: GameState, logs: string[]) {
   state.gameOver = true;
   state.phase = "endgame";
   logs.push("\n" + "=".repeat(50));
-  logs.push(`🎮 ${APP_NAME} · Game Over!`);
+  logs.push(`🎮 ${APP_NAME} · Voyage Complete`);
   logs.push(`💰 Final Funds: ${state.money} Gold`);
   logs.push(`🏆 Final Reputation: ${state.score}`);
   logs.push(`🧾 Total Taxes Paid: ${state.vatPaid + state.incomeTaxPaid} Gold`);
@@ -194,14 +194,19 @@ export function showWelcome(state: GameState, logs: string[]) {
   logs.push("=".repeat(50));
 }
 
-export function nextPhase(state: GameState, ctx: GameContext, logs: string[]) {
+// The control bar's Next Phase button (and Ctrl+N) stays enabled during
+// bartering, so it can end the phase while this captain's offers are still
+// open. The caller passes those unmatched offers as barterRefunds (see
+// takeMyOpenRefunds in useBarter) so the escrowed goods come back.
+export function nextPhase(
+  state: GameState,
+  ctx: GameContext,
+  logs: string[],
+  barterRefunds: { item: string; amount: number }[] = [],
+) {
   if (state.phase === 1) completePhase1(state, logs);
-  // No refunds here: this generic fallback is only reached via the
-  // control bar "Next Phase" button / Ctrl+N, which a captain who has
-  // actually posted a barter offer wouldn't use without first visiting the
-  // Bartering phase panel itself (whose own "Done Bartering" button passes
-  // the real refund list, see GamePhasePanel.tsx).
-  else if (state.phase === "barter") completeBarterPhase(state, [], logs);
+  else if (state.phase === "barter")
+    completeBarterPhase(state, barterRefunds, logs);
   else if (state.phase === "worker_mgmt") startPhase2(state, ctx, logs);
   else if (state.phase === 2) completePhase2(state, logs);
   else if (state.phase === 3) {

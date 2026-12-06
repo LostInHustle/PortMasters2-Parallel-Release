@@ -166,7 +166,7 @@ export const DIFFICULTY_ORDER: readonly Difficulty[] = [
 // Imperial mandate templates, ordered small to large, indexed by the mandates
 // schedule above and dealt by startPhase2 in ./engine/orders. Kept here so the
 // whole tier definition lives in one file.
-export interface MandateTemplate {
+interface MandateTemplate {
   size: "small" | "medium" | "large";
   port: string;
   resources: { type: string; required: number }[];

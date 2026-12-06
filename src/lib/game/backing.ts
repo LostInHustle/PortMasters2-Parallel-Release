@@ -4,7 +4,7 @@
 // coverage math shows up in a fast, deterministic test, not only in a live
 // multi captain run against a real server.
 
-export type BackingResolution = {
+type BackingResolution = {
   calledAmount: number;
   refundAmount: number;
 };

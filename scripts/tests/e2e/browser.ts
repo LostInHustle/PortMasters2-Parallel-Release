@@ -30,8 +30,9 @@ export async function closeBrowser(): Promise<void> {
 // Every captain who hasn't seen the "Welcome aboard" tutorial before (i.e.
 // every fresh browser context, since it's gated on a localStorage flag;
 // see TUTORIAL_SEEN_KEY in GameRoom.tsx) gets it opened automatically ~600ms after
-// mount. It's a Radix Dialog, which applies aria-hidden to the rest of the
-// page while open, so every getByRole query against the game underneath
+// mount. It's a Radix Dialog, which marks the rest of the page as hidden
+// from assistive technology while open, so every getByRole query against the
+// game underneath
 // (Start the Voyage, Lock In Boon, Hire Weaver, ...) resolves to nothing
 // until it's dismissed, not because those elements are gone but because
 // they're outside the accessible tree while the dialog sits on top of

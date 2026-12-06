@@ -72,7 +72,7 @@ export function GamePhasePanel({
 
   // A new phase always opens at its masthead, never halfway down the
   // previous screen's scroll position. No state is set here, so this stays
-  // clear of react-hooks/set-state-in-effect.
+  // clear of the React hooks rule against setting state in an effect.
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [phaseKey]);

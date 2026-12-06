@@ -503,6 +503,13 @@ export function RumorBoardModal({
   game: GameState;
   onBuy: () => void;
 }) {
+  // Broker's Network makes one purchase reveal two paid rumors, so the button
+  // has to show the full charge for that click rather than a single rumor.
+  const rumorCount = game.equippedModules.some(
+    (m) => m.id === "brokers_network",
+  )
+    ? 2
+    : 1;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -520,7 +527,8 @@ export function RumorBoardModal({
             className="pm-grad-gold text-amber-950 rounded-xl"
             onClick={onBuy}
           >
-            🔮 Buy Rumor ({game.intelCost}💰)
+            🔮 Buy {rumorCount === 1 ? "Rumor" : `${rumorCount} Rumors`} (
+            {game.intelCost * rumorCount}💰)
           </Button>
         </div>
         <div className="rounded-lg border border-teal-500/15 bg-teal-500/[0.04] p-3.5 min-h-[110px]">
@@ -987,7 +995,7 @@ export function PlayerDetailModal({
             )}
             {detail?.phase === "endgame" && (
               <Pill tone="amber" className="shrink-0">
-                🏁 Voyage complete
+                🏁 Voyage Complete
               </Pill>
             )}
           </div>

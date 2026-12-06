@@ -81,7 +81,11 @@ export function GameStatusPanel({
 }) {
   const resolveColor = itemColorResolver(colorFor);
   const discount = game.shipLevel * 5;
-  const showObligations = ![0, 5, "endgame", "bankruptcy"].includes(game.phase);
+  // Wages and maintenance are paid as Phase 3 closes, so the bills only read
+  // as owed up to that point.
+  const showObligations = [1, "barter", "worker_mgmt", 2, 3].includes(
+    game.phase,
+  );
 
   // Summed across the whole unlocked roster, not the three founding types.
   // Hardcoding those three meant a captain who hired a charter artisan was
@@ -238,7 +242,7 @@ export function GameStatusPanel({
           </Row>
           <Row label={<Term term="Freight">Freight</Term>}>
             <span className="text-[10px] text-muted-foreground">
-              max(5, n×2 − {discount})
+              max(5, n×2 minus {discount}), before boons and modules
             </span>
           </Row>
           <Row label="Modules">
@@ -281,7 +285,7 @@ export function GameStatusPanel({
                   </Term>
                 }
               >
-                <b>{nW > 0 ? `${pendWages} Gold` : "…"}</b>
+                <b>{pendWages} Gold</b>
               </Row>
               {roster
                 .filter((r) => r.due > 0)
@@ -312,17 +316,18 @@ export function GameStatusPanel({
               </div>
               {safe ? (
                 <div className="mt-1.5 text-center text-[10px] text-emerald-600 dark:text-emerald-400">
-                  ✅ Funds sufficient for round end
+                  ✅ Funds cover wages and maintenance
                 </div>
               ) : (
                 <div className="mt-1.5 rounded-md bg-rose-500/15 py-1 text-center text-[10px] text-rose-600 dark:text-rose-300">
-                  🚨 Risk: Funds may fall short at round end!
+                  🚨 Risk: Funds may not cover wages and maintenance!
                 </div>
               )}
             </>
           ) : (
             <p className="py-2 text-[11px] text-muted-foreground/80">
-              Nothing is owed until the voyage is under way.
+              Nothing is owed right now. Wages and maintenance are charged as
+              Phase 3 closes.
             </p>
           )}
 

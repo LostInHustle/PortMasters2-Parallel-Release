@@ -23,7 +23,7 @@ import { ItemIcon } from "../../shared";
 import { ReadyFooter, type PhaseSync } from "./PhaseShared";
 
 // The wrapper that carries an artisan type's own hue to everything nested
-// inside it (see the .pm-artisan-* rules in globals.css). Composed from the
+// inside it (see the artisan hue rules in globals.css). Composed from the
 // worker id rather than mapped here, so adding an artisan means adding one
 // hue in the stylesheet and nothing at all in this file.
 function artisanTint(id: string) {

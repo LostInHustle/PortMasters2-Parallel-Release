@@ -56,11 +56,27 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error("Cannot reach the server. It may be temporarily offline.");
   }
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  // Parse defensively: a proxy or gateway error can return HTML with a 5xx
+  // status, and a JSON.parse throw there would hide that status behind a
+  // SyntaxError. An unparsable body simply carries no message.
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
   if (!res.ok) {
-    const msg =
-      data?.error || `Server error (${res.status}). Please try again later.`;
-    throw new Error(msg);
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? (data as { error?: unknown }).error
+        : null;
+    throw new Error(
+      typeof message === "string" && message
+        ? message
+        : `Server error (${res.status}). Please try again later.`,
+    );
   }
   return data as T;
 }

@@ -28,7 +28,7 @@ function checkInRewardForDay(day: number): number {
   return CHECK_IN_XP_REWARDS[idx];
 }
 
-// The UTC calendar date as a stable "YYYY-MM-DD" key. Using UTC (not the
+// The UTC calendar date as a stable ISO date key. Using UTC (not the
 // server's local zone) keeps the day boundary identical for every captain
 // regardless of where they or the server sit, and makes the stored key
 // trivially comparable as a plain string.
@@ -89,7 +89,7 @@ export function checkInStatus(
 // it granted, and the state to persist. Returns null when the claim is a
 // does nothing because today's date was already claimed, so the caller can report
 // "already claimed" without a second guard of its own.
-export type CheckInResult = { day: number; xp: number; next: CheckInState };
+type CheckInResult = { day: number; xp: number; next: CheckInState };
 
 export function applyCheckIn(
   state: CheckInState,

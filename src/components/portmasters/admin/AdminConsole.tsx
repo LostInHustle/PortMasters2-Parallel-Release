@@ -102,8 +102,9 @@ export function AdminConsole({
       const res = await api.admin.players(search, page);
       setPlayers(res.players);
       setTotal(res.total);
-      // Anyone still selected is refreshed to what the server just said,
-      // and anyone gone (deleted) drops out of the selection.
+      // Anyone still selected is refreshed to what the server just said.
+      // Selections can span pages, so a player deleted elsewhere stays listed
+      // until the next bulk action clears the selection.
       setSelected((prev) => {
         if (prev.size === 0) return prev;
         const next = new Map(prev);

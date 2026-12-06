@@ -113,6 +113,7 @@ export function GameRoom({
     room.id,
     socket,
     me.id,
+    room.difficulty,
   );
   const phaseSync = usePhaseSync(
     room.id,
@@ -491,7 +492,6 @@ export function GameRoom({
       shipLevel: state.game.shipLevel,
       round: state.game.currentRound,
       phase: state.game.phase,
-      gameOver: state.game.gameOver,
       inventory: state.game.inventory,
       workers: state.game.workers,
       equippedModules: state.game.equippedModules,
@@ -686,8 +686,15 @@ export function GameRoom({
   }, [room.id, state.game]);
 
   const handleNext = useCallback(() => {
-    phaseSync.markReady((g, l) => nextPhase(g, ctx, l));
-  }, [phaseSync, ctx]);
+    phaseSync.markReady((g, l) =>
+      nextPhase(
+        g,
+        ctx,
+        l,
+        g.phase === "barter" ? barter.takeMyOpenRefunds() : [],
+      ),
+    );
+  }, [phaseSync, ctx, barter.takeMyOpenRefunds]);
 
   const handleSetSail = useCallback(() => {
     phaseSync.startGame();
@@ -956,6 +963,7 @@ export function GameRoom({
               <GameControlPanel
                 game={state.game}
                 saving={state.saving}
+                saveFailed={state.saveFailed}
                 isHost={isHost}
                 onSetSail={handleSetSail}
                 onNextPhase={handleNext}

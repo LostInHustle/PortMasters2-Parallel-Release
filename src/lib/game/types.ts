@@ -15,7 +15,7 @@ import {
   type Difficulty,
 } from "./difficulty";
 
-export type Phase =
+type Phase =
   | 0 // welcome
   | 1 // port purchase
   | 2 // trade orders
@@ -29,7 +29,7 @@ export type Phase =
   | "bankruptcy"
   | "endgame";
 
-export type ResourceRef = {
+type ResourceRef = {
   type: string;
   required?: number;
   quantity?: number;
@@ -86,7 +86,7 @@ export type Worker = {
 // of these per outstanding loan, kept in sync through the aid:* socket
 // events (see src/lib/useAid.ts) rather than any shared server record,
 // the same trust model bartering already uses for cross player state.
-export type Loan = {
+type Loan = {
   id: string;
   counterpartyId: string;
   counterpartyName: string;
@@ -159,16 +159,16 @@ export type GameState = {
   revealedIntel: IntelItem[];
   intelCost: number;
   // [MANIFEST 01: The Harbor Pulse] A per resource price nudge for this
-  // round's Phase 1, keyed by resource name (Hemp, Silk, Tea), derived room
-  // wide from what the whole harbor bought last round (see
-  // computeHarborPulse in src/server/realtime.ts) and delivered on the same
-  // phase:advance broadcast that already carries every captain into Phase 1
-  // together. Read by genResourceCard in engine.ts as one more multiplier
-  // alongside Boons and modules; never persisted beyond the round it was
-  // delivered for, and empty on round 1 since there is no prior round to
-  // react to. A captain who buys nothing never changes anyone's pulse but
-  // their own report still contributes a zero tally, exactly like everyone
-  // else's.
+  // round's Phase 1, keyed by every raw good the tier has unlocked, derived
+  // room wide from what the whole harbor bought last round (see
+  // computeHarborPulse in src/lib/game/harborPulse.ts) and delivered on the
+  // same phase:advance broadcast that already carries every captain into
+  // Phase 1 together. Read by genResourceCard in engine.ts as one more
+  // multiplier alongside Boons and modules; never persisted beyond the round
+  // it was delivered for, and empty on round 1 since there is no prior round
+  // to react to. A captain who buys nothing still reports zeros for every
+  // unlocked good, and those zeros count toward the room wide total exactly
+  // like every other captain's.
   harborPulse: Record<string, number>;
   // [MANIFEST 03: Tidewatch Alerts] Flips true, once, the moment the whole
   // room's combined Reputation crosses TIDEWATCH_SURGE_THRESHOLD (see the

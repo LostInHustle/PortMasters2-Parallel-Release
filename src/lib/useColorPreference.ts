@@ -32,7 +32,8 @@ export function useColorPreference() {
       // Private browsing or a disabled storage API: default stays off.
     }
     // Deferred so this isn't a synchronous setState call inside the effect
-    // body (react-hooks/set-state-in-effect); the identical pattern is in
+    // body, which the React hooks rule against setting state in an effect
+    // forbids. The identical pattern is in
     // src/lib/useRealtime.ts.
     if (stored) Promise.resolve().then(() => setColorblindSafeState(true));
   }, []);

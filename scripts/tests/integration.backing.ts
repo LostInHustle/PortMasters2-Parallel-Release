@@ -188,6 +188,20 @@ test("a borrower holding no Gold at all still reports the debt as settled", () =
   assertEqual(state.debts.length, 0, "the debt is cleared from the borrower");
 });
 
+test("a borrower already below zero pays nothing and their balance is left alone", () => {
+  const state = debtState(-15, 60);
+  const logs: string[] = [];
+  settleOutstandingDebts(state, logs);
+  const pending = state._pendingDebtSettlements ?? [];
+  assertEqual(pending[0].amount, 0, "a negative balance settles for exactly 0");
+  assertEqual(
+    state.money,
+    -15,
+    "the balance must not rise from a negative payment",
+  );
+  assert(state.defaultedDebt, "the shortfall still marks the default");
+});
+
 test("that zero report is what lets the whole pledge be called on", () => {
   const state = debtState(0, 60);
   settleOutstandingDebts(state, []);

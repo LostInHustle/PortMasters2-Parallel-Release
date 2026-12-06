@@ -48,7 +48,7 @@ export class ModerationError extends Error {
   }
 }
 
-export type Actor = { id: string; displayName: string; role: Role };
+type Actor = { id: string; displayName: string; role: Role };
 
 // ========== The admin key ==========
 

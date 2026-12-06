@@ -87,7 +87,54 @@ export async function PUT(req: NextRequest) {
       { status: 403 },
     );
 
-  // [MANIFEST 13: Ledger Integrity Pass] The one guard on an endpoint that
+  // A captain whose initial load failed or timed out starts from a blank round
+  // 1 phase 0 game and autosaves it. Without this check that fallback would
+  // overwrite a voyage already underway, which is data loss on a transient
+  // network error. A genuine restart is unaffected: it bumps voyageEpoch, so
+  // its blank start is a newer voyage, not a stale fallback. Only the blank
+  // start of the same voyage is refused. A save that is merely one phase
+  // behind is still accepted, since two open tabs can legitimately race there.
+  const incoming = data as {
+    currentRound?: unknown;
+    phase?: unknown;
+    voyageEpoch?: unknown;
+  };
+  if (incoming.currentRound === 1 && incoming.phase === 0) {
+    const existing = await db.gameState.findUnique({
+      where: { userId_roomId: { userId: user.id, roomId } },
+      select: { data: true },
+    });
+    if (existing) {
+      type ExistingSave = {
+        currentRound?: unknown;
+        phase?: unknown;
+        voyageEpoch?: unknown;
+      };
+      let existingSave: ExistingSave | null = null;
+      try {
+        existingSave = JSON.parse(existing.data) as ExistingSave;
+      } catch {
+        existingSave = null;
+      }
+      const incomingEpoch =
+        typeof incoming.voyageEpoch === "number" ? incoming.voyageEpoch : 0;
+      const existingEpoch =
+        existingSave && typeof existingSave.voyageEpoch === "number"
+          ? existingSave.voyageEpoch
+          : 0;
+      const progressed =
+        !!existingSave &&
+        (existingSave.currentRound !== 1 || existingSave.phase !== 0);
+      if (progressed && incomingEpoch <= existingEpoch) {
+        return NextResponse.json(
+          { error: "A newer save for this voyage already exists." },
+          { status: 409 },
+        );
+      }
+    }
+  }
+
+  // [MANIFEST 13: Ledger Integrity Pass] The content check on an endpoint that
   // otherwise writes whatever arrives. The save is still accepted either
   // way: a captain mid voyage must never lose their game to a false
   // positive, and the ceiling in integrity.ts is set from the theoretical

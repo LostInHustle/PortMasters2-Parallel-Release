@@ -178,9 +178,10 @@ export function Lobby({
   useEffect(() => {
     // Kicked off on a timer rather than called straight from the effect body,
     // so the first refresh's setLoadingRooms(true) isn't a synchronous setState
-    // inside an effect (react-hooks/set-state-in-effect). Nothing changes
-    // visually: loadingRooms already starts true, so that first set changed nothing
-    // anyway, and the interval's later calls were never inside an effect body.
+    // inside an effect, which the React hooks rules do not allow. Nothing
+    // changes visually: loadingRooms already starts true, so that first set
+    // changed nothing anyway, and the interval's later calls were never inside
+    // an effect body.
     const kickoff = setTimeout(refreshRooms, 0);
     const t = setInterval(refreshRooms, 8000);
     return () => {

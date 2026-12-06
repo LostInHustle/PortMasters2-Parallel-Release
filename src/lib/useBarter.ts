@@ -20,7 +20,7 @@ export type BarterOffer = {
   targetName?: string;
 };
 
-export type BarterRefund = { item: string; amount: number };
+type BarterRefund = { item: string; amount: number };
 
 /**
  * The Bartering phase's shared open offer board: a thin relay around the
@@ -61,9 +61,18 @@ export function useBarter(
   useEffect(() => {
     if (!socket) return;
 
-    const onUpdate = (data: { roomId: string; offers: BarterOffer[] }) => {
+    const onUpdate = (data: {
+      roomId: string;
+      offers: BarterOffer[];
+      cleared?: boolean;
+    }) => {
       if (data.roomId !== roomId) return;
       setOffers(data.offers);
+      // The phase end sweep reports an empty board, but that does not mean my
+      // offers were taken: they were withdrawn unaccepted and still owe me a
+      // refund. Keep myOpenRef for the pending completion to consume. The
+      // normal path consumes it first, so this cannot refund twice.
+      if (data.cleared) return;
       const mine = new Map<string, BarterRefund>();
       for (const o of data.offers) {
         if (o.fromUserId === myUserId)
@@ -92,11 +101,19 @@ export function useBarter(
       if (data.roomId !== roomId) return;
       setError(data.error);
     };
+    // A restart wipes the old voyage's escrow along with the board, so refunds
+    // kept for a lagging completion must not leak into the fresh voyage.
+    const onRestarted = (data: { roomId: string }) => {
+      if (data.roomId !== roomId) return;
+      myOpenRef.current.clear();
+      setOffers([]);
+    };
 
     socket.on("barter:update", onUpdate);
     socket.on("barter:fulfilled", onFulfilledEvent);
     socket.on("barter:accept:fail", onAcceptFail);
     socket.on("barter:error", onPostError);
+    socket.on("room:restarted", onRestarted);
     socket.emit("barter:state:request", { roomId });
 
     return () => {
@@ -104,6 +121,7 @@ export function useBarter(
       socket.off("barter:fulfilled", onFulfilledEvent);
       socket.off("barter:accept:fail", onAcceptFail);
       socket.off("barter:error", onPostError);
+      socket.off("room:restarted", onRestarted);
     };
   }, [socket, roomId, myUserId]);
 
@@ -151,10 +169,12 @@ export function useBarter(
   // every other captain has also readied up, by then, more of my offers
   // may have been accepted (see the race safety note in engine.ts's
   // completeBarterPhase).
-  const takeMyOpenRefunds = useCallback(
-    (): BarterRefund[] => Array.from(myOpenRef.current.values()),
-    [],
-  );
+  const takeMyOpenRefunds = useCallback((): BarterRefund[] => {
+    const refunds = Array.from(myOpenRef.current.values());
+    // Consume them, so a second call can never refund the same offers again.
+    myOpenRef.current.clear();
+    return refunds;
+  }, []);
 
   return {
     offers,

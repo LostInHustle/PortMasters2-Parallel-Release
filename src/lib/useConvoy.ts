@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 
-export type VentureContributor = {
+type VentureContributor = {
   userId: string;
   name: string;
   amount: number;

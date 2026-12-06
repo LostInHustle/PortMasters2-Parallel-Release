@@ -120,7 +120,11 @@ function SettlementBills({
   const myRequest = aid.requests.find((r) => r.fromUserId === myUserId);
   const otherRequests = aid.requests.filter((r) => r.fromUserId !== myUserId);
   const shortfall = Math.max(1, totalDue - game.money);
-  const [requestAmount, setRequestAmount] = useState(shortfall);
+  // Null until the captain edits the field, so the prefill follows the live
+  // shortfall (it moves when another captain repays a loan) rather than
+  // freezing at whatever it was when this panel first mounted.
+  const [requestEdit, setRequestEdit] = useState<number | null>(null);
+  const requestAmount = requestEdit ?? shortfall;
 
   // [MANIFEST 05: Backing] Only a loan neither side of, and not already
   // backed by someone else, is actually mine to back.
@@ -233,7 +237,7 @@ function SettlementBills({
               <span className="text-muted-foreground">Request</span>
               <QuantityInput
                 value={requestAmount}
-                onCommit={setRequestAmount}
+                onCommit={setRequestEdit}
                 min={1}
                 aria-label="Loan amount to request"
                 className="w-20 h-9"

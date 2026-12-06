@@ -10,7 +10,12 @@ import {
 } from "react";
 import { api } from "@/lib/api";
 import type { Socket } from "socket.io-client";
-import { phaseLabel, showWelcome, snapToCheckpoint } from "@/lib/game/engine";
+import {
+  phaseLabel,
+  showWelcome,
+  snapToCheckpoint,
+  startBoonDrafting,
+} from "@/lib/game/engine";
 import {
   createInitialGameState,
   normalizeInventory,
@@ -44,9 +49,16 @@ export type SessionState = {
   loaded: boolean;
   saving: boolean;
   lastSavedAt: number | null;
+  // True while the game in hand is a stand in (the load timed out or failed).
+  // Autosave holds off until a real save arrives, so the stand in can never
+  // overwrite a voyage that was only slow to load.
+  provisional?: boolean;
+  // Whether the most recent autosave failed, so the control bar can say so
+  // instead of claiming the voyage is saved.
+  saveFailed?: boolean;
 };
 
-export type Action =
+type Action =
   | { type: "INIT"; game: GameState; logs: string[] }
   | { type: "APPLY"; fn: (g: GameState, logs: string[]) => void }
   | {
@@ -57,8 +69,9 @@ export type Action =
       renownLevel?: number;
       voyageEpoch?: number;
       difficulty?: Difficulty;
+      provisional?: boolean;
     }
-  | { type: "SET_SAVING"; saving: boolean; at: number };
+  | { type: "SET_SAVING"; saving: boolean; at: number; failed?: boolean };
 
 export function reducer(state: SessionState, action: Action): SessionState {
   switch (action.type) {
@@ -69,6 +82,7 @@ export function reducer(state: SessionState, action: Action): SessionState {
         logs: action.logs,
         newLines: [],
         loaded: true,
+        provisional: false,
       };
     case "START_FRESH": {
       const g = createInitialGameState(
@@ -85,7 +99,14 @@ export function reducer(state: SessionState, action: Action): SessionState {
       if (cp && action.ctx && (cp.round > 1 || cp.phase !== "0")) {
         snapToCheckpoint(g, action.ctx, cp.round, cp.phase, logs);
       }
-      return { ...state, game: g, logs, newLines: [], loaded: true };
+      return {
+        ...state,
+        game: g,
+        logs,
+        newLines: [],
+        loaded: true,
+        provisional: action.provisional ?? false,
+      };
     }
     case "APPLY": {
       const game = structuredClone(state.game) as GameState;
@@ -98,7 +119,12 @@ export function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, game, logs, newLines };
     }
     case "SET_SAVING":
-      return { ...state, saving: action.saving, lastSavedAt: action.at };
+      return {
+        ...state,
+        saving: action.saving,
+        lastSavedAt: action.at,
+        saveFailed: action.failed ?? false,
+      };
     default:
       return state;
   }
@@ -123,6 +149,7 @@ export function useGameSession(
   roomId: string,
   socket: Socket | null,
   userId: string,
+  knownDifficulty?: Difficulty,
 ) {
   // The captain's own deterministic seed identity. Folding userId in is what
   // gives every captain their own market, orders, and Broker intel instead of
@@ -138,6 +165,8 @@ export function useGameSession(
     loaded: false,
     saving: false,
     lastSavedAt: null,
+    provisional: false,
+    saveFailed: false,
   });
   // The captain's Renown level translates to a small starting Gold bonus
   // (see src/lib/game/legacy.ts) applied both to a brand new voyage below
@@ -146,20 +175,35 @@ export function useGameSession(
   // whatever a fresh join would grant).
   const [startingGoldBonus, setStartingGoldBonus] = useState(0);
 
+  // The room's tier, read by the load fallbacks below. A ref rather than a
+  // dependency, so a change in tier never reruns the load itself.
+  const knownDifficultyRef = useRef(knownDifficulty);
+  useEffect(() => {
+    knownDifficultyRef.current = knownDifficulty;
+  }, [knownDifficulty]);
+
   // Load saved state on mount / room change.
   useEffect(() => {
     let alive = true;
 
     // Safety net: if the API call hangs (network hiccup, server spinning up),
     // fall back to a fresh game after 12 s instead of showing "Weighing
-    // anchor…" forever.  This is the fix at the root of the loading freeze
-    // reported when joining or hosting a room.
+    // anchor…" forever. This is the fix at the root of the loading freeze
+    // reported when joining or hosting a room. The stand in game is
+    // provisional, so autosave waits for the real save rather than writing
+    // over it.
     const LOAD_TIMEOUT_MS = 12_000;
     let loadTimedOut = false;
     const timeoutId = setTimeout(() => {
       if (!alive) return;
       loadTimedOut = true;
-      dispatch({ type: "START_FRESH", checkpoint: null, ctx });
+      dispatch({
+        type: "START_FRESH",
+        checkpoint: null,
+        ctx,
+        provisional: true,
+        difficulty: knownDifficultyRef.current,
+      });
     }, LOAD_TIMEOUT_MS);
 
     (async () => {
@@ -174,7 +218,9 @@ export function useGameSession(
           // block picking up the actual voyage over it.
           api.getLegacy().catch(() => null),
         ]);
-        if (!alive || loadTimedOut) return;
+        // A save that arrives after the timeout still wins over the stand in
+        // game the timeout installed, so a slow load is never lost.
+        if (!alive) return;
         clearTimeout(timeoutId);
         const goldBonus = legacyResult
           ? renownStartingGoldBonus(legacyResult.legacy.renownLevel)
@@ -240,7 +286,33 @@ export function useGameSession(
           game.difficulty = normalizeDifficulty(
             roomDifficulty ?? game.difficulty,
           );
-          dispatch({ type: "INIT", game, logs: [] });
+          // A save still at round 1 phase 0 while the room has moved on means
+          // this captain never started the voyage: they missed the room:started
+          // broadcast and the room carried on without them. Nothing was chosen
+          // yet, so they join where the room is, the same as a new captain.
+          const behindRoom =
+            checkpoint !== null &&
+            game.currentRound === 1 &&
+            String(game.phase) === "0" &&
+            (checkpoint.currentRound > 1 ||
+              (checkpoint.currentPhase !== "0" &&
+                checkpoint.currentPhase !== "5"));
+          if (behindRoom && checkpoint) {
+            dispatch({
+              type: "START_FRESH",
+              checkpoint: {
+                round: checkpoint.currentRound,
+                phase: checkpoint.currentPhase,
+              },
+              ctx,
+              startingGoldBonus: goldBonus,
+              renownLevel,
+              voyageEpoch: checkpoint.voyageEpoch,
+              difficulty: roomDifficulty,
+            });
+          } else {
+            dispatch({ type: "INIT", game, logs: [] });
+          }
         } else {
           dispatch({
             type: "START_FRESH",
@@ -257,14 +329,33 @@ export function useGameSession(
             difficulty: roomDifficulty,
           });
         }
+        // The host's room:start is a one shot broadcast. A captain who
+        // reloaded, or whose transport blipped, at that exact moment has a
+        // save still at round 1 phase 0 while the room already opened the boon
+        // draft. The checkpoint says so, so start the draft here. The guard
+        // skips the transition if the live broadcast already ran, so the
+        // deterministic draft is never rerolled.
+        if (checkpoint?.currentRound === 1 && checkpoint.currentPhase === "5") {
+          dispatch({
+            type: "APPLY",
+            fn: (g, logs) => {
+              if (g.currentRound === 1 && String(g.phase) === "0")
+                startBoonDrafting(g, logs);
+            },
+          });
+        }
       } catch {
         if (alive && !loadTimedOut) {
           clearTimeout(timeoutId);
-          // Include ctx so a fresh game is still seeded with the room's
-          // deterministic economy, and include the room's last known
-          // checkpoint so a captain who had a network error doesn't land
-          // back at round 1 while everyone else is mid voyage.
-          dispatch({ type: "START_FRESH", checkpoint: null, ctx });
+          // The load failed outright, so there is no room checkpoint to join
+          // at. The stand in game is provisional until a later load succeeds.
+          dispatch({
+            type: "START_FRESH",
+            checkpoint: null,
+            ctx,
+            provisional: true,
+            difficulty: knownDifficultyRef.current,
+          });
         }
       }
     })();
@@ -316,6 +407,17 @@ export function useGameSession(
 
   useEffect(() => {
     if (!state.loaded) return;
+    // Nothing is saved while the game in hand is a stand in, so say so rather
+    // than claim the voyage is saved.
+    if (state.provisional) {
+      dispatch({
+        type: "SET_SAVING",
+        saving: false,
+        at: state.lastSavedAt ?? 0,
+        failed: true,
+      });
+      return;
+    }
     latestGameRef.current = state.game;
     dirtyRef.current = true;
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -330,13 +432,14 @@ export function useGameSession(
           type: "SET_SAVING",
           saving: false,
           at: state.lastSavedAt ?? 0,
+          failed: true,
         });
       }
     }, 700);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [state.game, state.loaded, roomId]);
+  }, [state.game, state.loaded, state.provisional, roomId]);
 
   // Flush any unsaved changes immediately. Call this before deliberately
   // leaving a room so the debounce window above can't silently drop the

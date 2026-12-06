@@ -360,7 +360,7 @@ test("validateUserImportPayload accepts exported payloads, plaintext passwords, 
     exportedAt: "2026-12-04T21:40:00.000Z",
     users: [sampleUser()],
   });
-  assert(roundTrip.ok, "exported user round-trip is valid");
+  assert(roundTrip.ok, "exported user round trip is valid");
 
   const withPlainAndIgnoredXP = validateUserImportPayload({
     version: USER_EXPORT_VERSION,
@@ -454,7 +454,7 @@ test("validateUserImportPayload rejects malformed envelopes and bad user records
       { version: 1, users: [sampleUser({ renownLevel: 0 })] },
     ],
     [
-      "non-integer renownLevel",
+      "renownLevel that is not an integer",
       { version: 1, users: [sampleUser({ renownLevel: 2.5 })] },
     ],
     [

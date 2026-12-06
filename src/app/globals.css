@@ -324,7 +324,7 @@
      Class names are composed from the worker id at the call site, which is
      safe because these are hand written rules rather than scanned Tailwind
      utilities. The accent rules use two class selectors so they outrank the
-     single-class utilities a Button variant brings with it. */
+     single class utilities a Button variant brings with it. */
   .pm-artisan {
     --pm-artisan: 0.52 0.13 200;
   }

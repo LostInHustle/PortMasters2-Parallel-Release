@@ -92,7 +92,7 @@ type VoyageReport = {
 // unseeded, so this captain can go bankrupt on real bad luck. Measured
 // empirically (scripts/tests/.scratch during development, not part of the
 // suite) that tip is actually a trap for a *solo* simulated captain: a raid
-// while poor drops money to exactly 0, and payMaintenance treats exactly-0
+// while poor drops money to exactly 0, and payMaintenance treats exactly 0
 // as instant, unrecoverable bankruptcy with no partial payment branch. A real
 // player in that spot asks another captain in the room for a loan on the
 // settlement screen (see receiveLoan/grantLoan in engine.ts); a lone bot has
