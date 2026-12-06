@@ -448,7 +448,7 @@ If an open, unstarted public harbor in compatible waters already has room (fewer
 
 ### Where to find it and how to use it
 
-At the top of the **Available Harbors** section in the Lobby, above "Chart a new harbor", pick a waters preference from the dropdown and click **Quick Start**. Click **Cancel** at any time while searching to leave the queue cleanly.
+In the **Open Harbors** panel in the Lobby, the Quick Start controls sit in the panel header beside the title. Pick a waters preference from the dropdown and click **Quick Start**. Click **Cancel** at any time while searching to leave the queue cleanly.
 
 ### What you will actually see on screen
 
@@ -457,7 +457,7 @@ At the top of the **Available Harbors** section in the Lobby, above "Chart a new
 
 ### Step by step: how to confirm it is working
 
-1. Open two accounts in the Lobby. Have the first captain pick a waters option and click **Quick Start**; confirm the badge shows `1 captain waiting` and **Cancel** works cleanly.
+1. Open two accounts in the Lobby. Have the first captain pick a waters option and click **Quick Start**; confirm the Open Harbors panel reads `1 captain waiting for Quick Start` and **Cancel** works cleanly.
 2. Rejoin the queue with the first captain, then click **Quick Start** on the second captain with compatible waters. Confirm both arrive in the same harbor immediately.
 3. Separately, have one captain host an empty public room while another clicks **Quick Start** in compatible waters; confirm the solo captain joins that single captain host's room immediately.
 
@@ -476,7 +476,7 @@ At the top of the **Available Harbors** section in the Lobby, above "Chart a new
 | Harbor Watch            | Everyone sees the "muted" tag; only the muted captain sees the disabled chat input           | A speaker icon on the Harbor Roster (host only), a "muted" tag on the roster row, and a disabled chat input for the muted captain                                                                                                               | Toggled by the host at any time; clears automatically when the host restarts the voyage                                                                          |
 | Colorblind Safe Palette | Entirely personal; nobody else in the room sees your choice                                  | A palette icon in the game room header, and every place a good's name is shown in color everywhere else                                                                                                                                         | Toggled at any time, remembered on your own device across rooms and sessions                                                                                     |
 | Fleet Ticker            | Everyone in the room, identically                                                            | A slim strip directly under the header, always visible on every screen size                                                                                                                                                                     | Continuously, the moment there are at least two captains in the room                                                                                             |
-| Quick Start Match       | Individual solo captains queueing from the Lobby, then both matched captains once paired     | A **Quick Start Match** strip above "Chart a new harbor" in the Lobby with a waters filter and live waiting captain count                                                                                                                       | Searches open unstarted public harbors (fewer than 4 captains, single captain hosts first) or matches two compatible queued solo captains into a new public room |
+| Quick Start Match       | Individual solo captains queueing from the Lobby, then both matched captains once paired     | **Quick Start Match** controls in the Lobby's **Open Harbors** header, with a waters filter; the panel subtitle shows the live waiting captain count                                                                                            | Searches open unstarted public harbors (fewer than 4 captains, single captain hosts first) or matches two compatible queued solo captains into a new public room |
 
 ---
 

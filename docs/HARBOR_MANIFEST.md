@@ -289,7 +289,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **System notes.** A thin queue held in memory the same way `startingRooms` and `restartingRooms` already guard against double firing in `src/server/realtime.ts`, matching two waiting captains together and routing both through the existing join flow already defined in `src/app/api/rooms/join/route.ts`.
 
-**As built.** Pure matching and tie breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring single captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** bar with an "Any waters" or tier preference selector and live waiting count.
+**As built.** Pure matching and tie breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring single captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** control group to the Open Harbors header, with an "Any waters" or tier preference selector, and the panel subtitle shows the live waiting captain count.
 
 ## VI. Reading the room
 
