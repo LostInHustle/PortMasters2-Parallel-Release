@@ -26,7 +26,7 @@ const PASSWORD_HASH_REGEX = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 const VALID_MERIT_IDS = MERITS.map((m) => m.id) as [MeritId, ...MeritId[]];
 const CHECK_IN_CYCLE_LENGTH = 7;
 
-export type ExportedUserRecord = {
+type ExportedUserRecord = {
   username: string;
   displayName: string;
   passwordHash: string;
@@ -52,7 +52,7 @@ export type UserDataExport = {
   users: ExportedUserRecord[];
 };
 
-export type NormalizedImportUser = {
+type NormalizedImportUser = {
   username: string;
   displayName: string;
   passwordHash?: string;
@@ -184,7 +184,7 @@ const UserImportEnvelopeSchema = z.strictObject({
     ),
 });
 
-export type ImportValidationResult =
+type ImportValidationResult =
   { ok: true; users: NormalizedImportUser[] } | { ok: false; error: string };
 
 function formatIssue(issue: z.core.$ZodIssue): string {
@@ -262,7 +262,7 @@ export function validateUserImportPayload(
   return { ok: true, users };
 }
 
-export type ExportableUserRow = {
+type ExportableUserRow = {
   username: string;
   displayName: string;
   passwordHash: string;

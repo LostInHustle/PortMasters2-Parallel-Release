@@ -504,13 +504,13 @@ export const MODULES_TIER0: Module[] = [
     id: "smugglers_hold",
     name: "Smuggler's Hold",
     icon: "🏴‍☠️",
-    desc: "Purchase costs −15%. Income Tax +20%.",
+    desc: "Purchase costs 15% lower. Income Tax +20%.",
   },
   {
     id: "bulk_hauler",
     name: "Bulk Hauler Rigging",
     icon: "🏗️",
-    desc: "Freight −1 Gold per item. Ship upgrades cost +15 Gold.",
+    desc: "Freight is 1 Gold cheaper per item. Ship upgrades cost +15 Gold.",
   },
   {
     id: "artisans_workshop",
@@ -546,7 +546,7 @@ export const MODULES_TIER0: Module[] = [
     id: "overdrive_engine",
     name: "Overdrive Engine",
     icon: "⚙️",
-    desc: "Freight −5 Gold. Maintenance +10 Gold.",
+    desc: "Freight is 5 Gold cheaper. Maintenance +10 Gold.",
   },
 ];
 
@@ -725,7 +725,7 @@ function mandateRounds(cfg: DifficultyConfig): number[] {
 
 export type GuideTone = "sea" | "emerald" | "amber" | "rose" | "violet" | "sky";
 
-export type TutorialCard = {
+type TutorialCard = {
   title: string;
   body: string;
   tone: GuideTone;
@@ -737,7 +737,7 @@ export type TutorialCallout = {
   body: string;
 };
 
-export type TutorialStep = {
+type TutorialStep = {
   id: string;
   title: string;
   shortTitle: string;
@@ -751,7 +751,7 @@ export type TutorialStep = {
   kbdHint?: { keys: string[]; text: string };
 };
 
-export type GuideTab = {
+type GuideTab = {
   id: string;
   label: string;
 };
@@ -768,7 +768,7 @@ export type GuideSection = {
   colSpan?: 1 | 2 | 3;
 };
 
-export type GuidePhaseSummary = {
+type GuidePhaseSummary = {
   step: string;
   label: string;
   detail: string;
@@ -908,7 +908,7 @@ export function tutorialSteps(difficulty: Difficulty): TutorialStep[] {
       },
       closingParagraphs: mandates.length
         ? [
-            `📜 On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a **mandate**: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than a single hold carries, so plan to barter or borrow to fill it.`,
+            `📜 On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a **mandate**: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than one captain's own stock can cover, so plan to barter or borrow to fill it.`,
           ]
         : undefined,
     },
@@ -1173,7 +1173,7 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
         title: "Tidewatch Alerts",
         tone: "sky",
         items: [
-          `Once everyone in the harbor's own Reputation adds up past ${TIDEWATCH_SURGE_THRESHOLD}, the harbor takes notice of a bustling crew`,
+          `Once everyone in the harbor's own Reputation adds up to ${TIDEWATCH_SURGE_THRESHOLD} or more, the harbor takes notice of a bustling crew`,
           "From the next Port Purchase onward, every captain's board gets one extra cargo lot, for the rest of the voyage",
           "This never changes your voyage length or which tier's goods you see, only how busy the market gets",
         ],
@@ -1193,7 +1193,7 @@ export function guideSections(difficulty: Difficulty): GuideDocument {
           "Contributing is a real wager on the rest of the harbor coming through, not a free favor",
           "Your whole harbor only ever gets one filled venture per voyage: the moment any venture fills, every other open venture is cancelled and fully refunded, and posting a new one is disabled until the next voyage",
           "A deadline can never land on your voyage's final round: it always leaves at least one full round afterward to actually spend whatever you're paid",
-          `No single captain can ever fund more than ${Math.round(CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE * 100)}% of a venture's target alone: it always needs at least one other captain to fund the rest before it can fill`,
+          `No single captain can ever fund more than ${Math.round(CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE * 100)}% of a venture's target alone (rounded up to the next whole Gold): it always needs at least one other captain to fund the rest before it can fill`,
         ],
       },
       {

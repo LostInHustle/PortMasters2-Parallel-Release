@@ -32,7 +32,7 @@ export function levelForRenownXP(xp: number): number {
   return level;
 }
 
-export type RenownProgress = {
+type RenownProgress = {
   level: number;
   xpIntoLevel: number;
   xpForNextLevel: number;
@@ -45,7 +45,7 @@ export function renownProgress(xp: number): RenownProgress {
   return { level, xpIntoLevel: xp - floor, xpForNextLevel: ceiling - floor };
 }
 
-export type RenownTitle = { minLevel: number; title: string };
+type RenownTitle = { minLevel: number; title: string };
 
 export const RENOWN_TITLES: RenownTitle[] = [
   { minLevel: 1, title: "Deckhand" },
@@ -93,7 +93,7 @@ export function renownStartingGoldBonus(level: number): number {
 // against each other in one list. Keyed by plain string rather than the
 // Difficulty union so this module stays free of any difficulty import and
 // tolerates a tier that no longer exists in the config.
-export type DifficultyStats = { crowns: number; bestScore: number };
+type DifficultyStats = { crowns: number; bestScore: number };
 export type StatsByDifficulty = Record<string, DifficultyStats>;
 
 // Deliberately defensive: this parses a free form JSON column that rows written

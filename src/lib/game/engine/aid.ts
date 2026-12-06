@@ -158,7 +158,10 @@ export function settleOutstandingDebts(state: GameState, logs: string[]) {
     debtId: string;
   }[] = [];
   for (const debt of state.debts) {
-    const paid = Math.min(state.money, debt.amount);
+    // Never negative. A captain who reaches this point already below zero
+    // (end of round tax or an audit) has nothing to hand over, and a negative
+    // payment would otherwise raise their balance and credit the lender less.
+    const paid = Math.max(0, Math.min(state.money, debt.amount));
     state.money -= paid;
     // Reported even when paid is 0. This record is not only "credit the
     // lender", it is also the one signal that closes the debt on the server's

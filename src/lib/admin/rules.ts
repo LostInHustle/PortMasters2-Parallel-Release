@@ -36,9 +36,9 @@ export type ModerationAction =
 export type LoggedAction =
   ModerationAction | "claim" | "clear_log" | "import_users";
 
-export type ModerationSubject = { id: string; role: Role };
+type ModerationSubject = { id: string; role: Role };
 
-export type RuleVerdict = { ok: true } | { ok: false; reason: string };
+type RuleVerdict = { ok: true } | { ok: false; reason: string };
 
 // The whole permission matrix. Returns a reason a route can hand straight
 // back to the caller, phrased for the person who clicked the button.
@@ -95,9 +95,9 @@ export type BulkAction = "ban" | "unban" | "delete";
 // small enough that one request cannot tie the server up for long.
 export const BULK_LIMIT = 100;
 
-export type BulkTarget = ModerationSubject & { bannedAt: string | null };
+type BulkTarget = ModerationSubject & { bannedAt: string | null };
 
-export type BulkEligibility<T extends BulkTarget> = {
+type BulkEligibility<T extends BulkTarget> = {
   eligible: T[];
   skipped: { target: T; reason: string }[];
 };
@@ -143,7 +143,7 @@ export function normalizeBanReason(raw: unknown): string | null {
 const KEY_ATTEMPT_LIMIT = 5;
 const KEY_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 
-export type ThrottleVerdict =
+type ThrottleVerdict =
   { allowed: true } | { allowed: false; retryAfterMs: number };
 
 export class KeyAttemptThrottle {

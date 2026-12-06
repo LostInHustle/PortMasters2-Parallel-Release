@@ -17,6 +17,7 @@ import {
 export function GameControlPanel({
   game,
   saving,
+  saveFailed = false,
   isHost,
   onSetSail,
   onNextPhase,
@@ -30,6 +31,7 @@ export function GameControlPanel({
 }: {
   game: GameState;
   saving: boolean;
+  saveFailed?: boolean;
   isHost: boolean;
   onSetSail: () => void;
   onNextPhase: () => void;
@@ -47,7 +49,7 @@ export function GameControlPanel({
   let nextDisabled = true;
 
   if (game.gameOver) {
-    startText = "⚠️ Game Over";
+    startText = "⚠️ Voyage Complete";
     startDisabled = true;
     nextDisabled = true;
   } else if (game.phase === 0) {
@@ -123,9 +125,14 @@ export function GameControlPanel({
           {saving ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Cloud className="h-3.5 w-3.5 text-emerald-500" />
+            <Cloud
+              className={cn(
+                "h-3.5 w-3.5",
+                saveFailed ? "text-rose-500" : "text-emerald-500",
+              )}
+            />
           )}
-          {saving ? "Saving…" : "Saved"}
+          {saving ? "Saving…" : saveFailed ? "Not saved" : "Saved"}
           <span className="text-muted-foreground/60">· {phaseLabel(game)}</span>
         </span>
         <Button

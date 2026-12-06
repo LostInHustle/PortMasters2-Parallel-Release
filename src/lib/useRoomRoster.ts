@@ -5,7 +5,7 @@ import type { Socket } from "socket.io-client";
 import type { GameStatusUpdate } from "@/lib/realtime";
 import type { PublicUser } from "@/lib/publicUser";
 
-export type RoomStatusMap = Record<string, GameStatusUpdate>;
+type RoomStatusMap = Record<string, GameStatusUpdate>;
 
 /**
  * The room's live roster: who is aboard, each captain's last reported status,

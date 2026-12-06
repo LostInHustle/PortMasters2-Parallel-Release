@@ -156,7 +156,7 @@ export function MembersPanel({
                   )}
                 </div>
                 <div className="truncate text-[10px] text-muted-foreground">
-                  {st ? `R${st.round} · ${st.phaseLabel}` : "loading…"}
+                  {st ? st.phaseLabel : "loading…"}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">

@@ -31,7 +31,6 @@ import {
   unlockedModules,
   unlockedWorkerTypes,
   unlockedResourceDraw,
-  isCharterGood,
 } from "../../src/lib/game/pools";
 import {
   RESOURCES_TIER0,
@@ -83,6 +82,7 @@ import {
   skipUpgrade,
   clearRedirectedLoan,
 } from "../../src/lib/game/engine";
+import { orderHasSilk } from "../../src/lib/game/engine/pricing";
 import {
   createInitialGameState,
   type GameState,
@@ -366,32 +366,6 @@ test("unlockedResourceDraw: Fair Winds keeps the exact legacy 0.40/0.35/0.25 tab
   assertClose(byItem["Tea"], 0.25, 1e-9, "Tea");
 });
 
-test("isCharterGood: tier1/tier2 goods are charter goods, founding trade is not", () => {
-  for (const g of [
-    "Porcelain Clay",
-    "Copper Ore",
-    "Bronze Mirror",
-    "Celadon Ware",
-    "Spices",
-    "Pearls",
-    "Foreign Balm",
-    "Pearl String",
-  ]) {
-    assert(isCharterGood(g), `${g} should be a charter good`);
-  }
-  for (const g of [
-    "Hemp",
-    "Silk",
-    "Tea",
-    "Linen Clothes",
-    "Cotton Clothes",
-    "Brocade",
-    "Sachet",
-  ]) {
-    assert(!isCharterGood(g), `${g} should NOT be a charter good`);
-  }
-});
-
 // ========== Price / VAT / transport math ==========
 suite("price and tax math");
 
@@ -653,6 +627,30 @@ test("merchantRatingForScore picks the highest threshold the score clears", () =
   );
 });
 
+test("orderHasSilk: every good crafted from Silk counts, Tier 2 included", () => {
+  const orderWith = (type: string): OrderCard => ({
+    id: 0,
+    demandPort: "Quanzhou Port",
+    resources: [{ type, required: 1 }],
+    reward: 10,
+    totalItems: 1,
+    isProductOrder: false,
+  });
+  for (const item of [
+    "Silk",
+    "Brocade",
+    "Sachet",
+    "Cotton Clothes",
+    "Foreign Balm",
+    "Pearl String",
+  ]) {
+    assert(orderHasSilk(orderWith(item)), `${item} should count as Silk`);
+  }
+  for (const item of ["Hemp", "Tea", "Bronze Mirror", "Spices", "Pearls"]) {
+    assert(!orderHasSilk(orderWith(item)), `${item} should not count as Silk`);
+  }
+});
+
 // ========== Legacy / Renown ==========
 suite("legacy and renown");
 
@@ -870,18 +868,35 @@ test("computeHarborPulse: an item bought at exactly an even 1/3 share is untouch
   assertClose(pulse.Tea, 0, 1e-9, "Tea at baseline share");
 });
 
+test("computeHarborPulse: an even split across more than three goods is untouched", () => {
+  const pulse = computeHarborPulse({
+    Hemp: 10,
+    Silk: 10,
+    Tea: 10,
+    "Porcelain Clay": 10,
+    "Copper Ore": 10,
+    Spices: 10,
+    Pearls: 10,
+  });
+  assertEqual(Object.keys(pulse).length, 7, "all seven goods are represented");
+  for (const [item, value] of Object.entries(pulse)) {
+    assertClose(value, 0, 1e-9, `${item} at an even share of seven goods`);
+  }
+});
+
 test("computeHarborPulse: an item the room leaned into gets a positive nudge, clamped to PULSE_CAP", () => {
-  // Hemp alone: share = 1.0, unclamped nudge = (1 - 1/3) * 0.6 = 0.4, far past
-  // the 0.12 cap, so the clamp is what this test is actually pinning down.
-  const pulse = computeHarborPulse({ Hemp: 100 });
+  // Hemp takes almost all of a three good tally: share = 0.98, unclamped
+  // nudge = (0.98 - 1/3) * 0.6 = 0.388, far past the 0.12 cap, so the clamp
+  // is what this test is actually pinning down.
+  const pulse = computeHarborPulse({ Hemp: 98, Silk: 1, Tea: 1 });
   assertClose(pulse.Hemp, PULSE_CAP, 1e-9, "clamped to +PULSE_CAP");
 });
 
 test("computeHarborPulse: a reported but untouched item still gets a negative nudge, clamped to -PULSE_CAP", () => {
   // Silk/Tea split the room's buying and Hemp gets none of it: share = 0,
   // unclamped nudge = (0 - 1/3) * 0.6 = -0.2, past the cap on the low side.
-  // (Filtering a genuinely zero quantity entry out of the tally entirely is
-  // addPulseReport's job, not this pure function's, see the next test.)
+  // This is the signal a captain's zero entry in the tally carries all the
+  // way through addPulseReport.
   const pulse = computeHarborPulse({ Hemp: 0, Silk: 50, Tea: 50 });
   assertClose(pulse.Hemp, -PULSE_CAP, 1e-9, "clamped to -PULSE_CAP");
 });
@@ -892,10 +907,10 @@ test("computeHarborPulse: an underrepresented but present item still clamps at -
 });
 
 test("computeHarborPulse: a total of zero (all reported quantities zero or negative) is neutral", () => {
-  // addPulseReport already filters zero or negative quantities before they ever
-  // reach this function, but the pure function is defensive on its own
-  // terms too: this pins that defensiveness down independently of the
-  // caller that currently guarantees it.
+  // A round whose combined tally is all zeros has no relative signal to
+  // read, so it stays neutral rather than guessing at a direction. The pure
+  // function is defensive on its own terms too, independently of the caller
+  // that normally fills in the zeros.
   const pulse = computeHarborPulse({ Hemp: 0 });
   assertEqual(Object.keys(pulse).length, 0, "zero total -> {}");
 });
@@ -941,6 +956,7 @@ test("tallyPurchasesByResource: sums only purchased, raw resource cards", () => 
   const tally = tallyPurchasesByResource(s);
   assertEqual(tally.Hemp, 2, "only the purchased Hemp card counts");
   assertEqual(tally.Silk, 1, "purchased Silk card counts");
+  assertEqual(tally.Tea, 0, "an unlocked good nobody bought reports zero");
   assertEqual(
     tally.Sachet,
     undefined,
@@ -970,7 +986,7 @@ test("tallyPurchasesByResource: sums multiple purchased cards of the same resour
   assertEqual(tallyPurchasesByResource(s).Hemp, 5, "2 + 3 across two cards");
 });
 
-test("tallyPurchasesByResource: nothing purchased yields an empty tally", () => {
+test("tallyPurchasesByResource: nothing purchased reports every unlocked raw good at zero", () => {
   const s = freshState();
   s.resourceCards = [
     {
@@ -982,11 +998,27 @@ test("tallyPurchasesByResource: nothing purchased yields an empty tally", () => 
     },
   ] as ResourceCard[];
   s.purchasedCards = [];
+  const tally = tallyPurchasesByResource(s);
   assertEqual(
-    Object.keys(tallyPurchasesByResource(s)).length,
-    0,
-    "no purchases -> {}",
+    Object.keys(tally).length,
+    3,
+    "Fair Winds unlocks three raw goods",
   );
+  assertEqual(tally.Hemp, 0, "Hemp reported at zero");
+  assertEqual(tally.Silk, 0, "Silk reported at zero");
+  assertEqual(tally.Tea, 0, "Tea reported at zero");
+});
+
+test("tallyPurchasesByResource: seeds only the goods this round's tier has unlocked", () => {
+  const s = freshState("monsoon", 11);
+  const tally = tallyPurchasesByResource(s);
+  assertEqual(
+    Object.keys(tally).length,
+    7,
+    "Monsoon round 11 unlocks all seven raw goods",
+  );
+  assertEqual(tally["Porcelain Clay"], 0, "a charter good is seeded at zero");
+  assertEqual(tally.Pearls, 0, "the rarest charter good is seeded at zero");
 });
 
 // ========== The Harbor Pulse: applyHarborPulse ==========

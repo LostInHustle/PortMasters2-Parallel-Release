@@ -31,7 +31,7 @@ export type GameStatusUpdate = {
 // concluded (see maybeConcludeVoyage in src/server/realtime.ts), sorted
 // by Reputation, highest first. Renown fields reflect that captain's
 // CaptainLegacy account *after* this voyage's XP was applied, not before.
-export type VoyageStanding = {
+type VoyageStanding = {
   userId: string;
   displayName: string;
   avatarHue: number;

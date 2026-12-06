@@ -14,7 +14,6 @@ export type PlayerDetailData = {
   shipLevel: number;
   round: number;
   phase: GameState["phase"];
-  gameOver: boolean;
   inventory: GameState["inventory"];
   workers: GameState["workers"];
   equippedModules: Module[];

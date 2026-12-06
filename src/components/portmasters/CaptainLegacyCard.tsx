@@ -149,7 +149,9 @@ export function CaptainLegacyCard({
                 <Trophy className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />{" "}
                 {legacy.bestScore}
               </div>
-              <div className="text-[9px] text-muted-foreground">Best Rep.</div>
+              <div className="text-[9px] text-muted-foreground">
+                Best Reputation
+              </div>
             </div>
           </div>
           {perTier.length > 0 && (

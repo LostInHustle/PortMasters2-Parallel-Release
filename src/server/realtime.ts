@@ -97,7 +97,7 @@ type SocketState = {
 // One captain's last reported status, as cached per room and rebroadcast on
 // the "game:status" channel. Mirrors GameStatusUpdate in src/lib/realtime.ts
 // rather than importing it: that module is a client entry point that pulls
-// in socket.io-client, which has no business inside this Node server.
+// in the Socket.IO client, which has no business inside this Node server.
 // Spelled out here instead of left as `any`, so the several readers that
 // reach for `.phase` or `.reputation` are checked rather than trusted.
 type CaptainStatus = {
@@ -402,6 +402,18 @@ export function attachRealtime(httpServer: HttpServer): Server {
     return out;
   }
 
+  // The Harbor Pulse for a round, computed from last round's room wide
+  // purchase tally (see computeHarborPulse). Shared by the phase:advance
+  // broadcast and the ready state payload below, so a client that missed the
+  // broadcast while it was behind can recover the same pulse instead of
+  // dealing its phase 1 market without one.
+  function harborPulseFor(
+    roomId: string,
+    round: number,
+  ): Record<string, number> {
+    return computeHarborPulse(roomPulseTallies.get(roomId)?.get(round - 1));
+  }
+
   async function readyStatePayload(roomId: string, cp: Checkpoint) {
     const roster = Array.from(await activeRosterSet(roomId));
     return {
@@ -412,6 +424,13 @@ export function attachRealtime(httpServer: HttpServer): Server {
         roster.includes(id),
       ),
       requiredUserIds: roster,
+      // Phase 1 is the checkpoint that consumes the pulse. A captain who
+      // missed the phase:advance that delivered it may still be sitting at
+      // phase 5 when this update arrives, so carrying the pulse here lets
+      // their catch up step apply the same prices everyone else already drew.
+      ...(cp.phase === "1"
+        ? { harborPulse: harborPulseFor(roomId, cp.round) }
+        : {}),
     };
   }
 
@@ -439,9 +458,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     // over last round's finished tally, computed once and read by every
     // client's genResourceCard before this round's cards are ever rolled.
     const harborPulse =
-      cp.phase === "5"
-        ? computeHarborPulse(roomPulseTallies.get(roomId)?.get(cp.round - 1))
-        : undefined;
+      cp.phase === "5" ? harborPulseFor(roomId, cp.round) : undefined;
     io.to(`room:${roomId}`).emit("phase:advance", {
       roomId,
       round: cp.round,
@@ -855,23 +872,28 @@ export function attachRealtime(httpServer: HttpServer): Server {
   // presence map already kept for onlineUsers()/roomMembers() rather than
   // asking Socket.IO's own room registry, so this stays a synchronous, in
   // memory operation like the rest of this file's broadcasts.
-  function broadcastBarter(roomId: string) {
+  function broadcastBarter(roomId: string, cleared = false) {
     const offers = barterList(roomId);
     for (const [sid, state] of sockets.entries()) {
       if (state.roomId !== roomId) continue;
       io.to(sid).emit("barter:update", {
         roomId,
         offers: visibleBarterOffers(offers, state.userId),
+        ...(cleared ? { cleared: true } : {}),
       });
     }
   }
 
   // Drops every open offer for a room (phase moved on, or the room
   // restarted) and tells everyone still in it the board is now empty.
+  // The "cleared" flag marks this phase end sweep as different from an
+  // ordinary update: an empty board here does not mean the recipient's offers
+  // were accepted, and it must not erase the refunds a lagging client still
+  // needs when its pending barter completion runs after this broadcast.
   function clearBarter(roomId: string) {
     if (!roomBarterOffers.has(roomId)) return;
     roomBarterOffers.delete(roomId);
-    broadcastBarter(roomId);
+    broadcastBarter(roomId, true);
   }
 
   // Drops just one departed captain's own offers, so nobody can accept a
@@ -1224,8 +1246,10 @@ export function attachRealtime(httpServer: HttpServer): Server {
     }
     const existing = byRound.get(round) ?? {};
     for (const [item, qty] of Object.entries(tally)) {
-      if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0)
-        continue;
+      // Zero is kept on purpose: it is a captain reporting that they bought
+      // none of that good, which is what lets the pulse soften it next
+      // round. Negative and non finite values are still discarded as junk.
+      if (typeof qty !== "number" || !Number.isFinite(qty) || qty < 0) continue;
       existing[item] = (existing[item] ?? 0) + qty;
     }
     byRound.set(round, existing);
@@ -1259,6 +1283,26 @@ export function attachRealtime(httpServer: HttpServer): Server {
     let total = 0;
     for (const st of statuses.values()) total += st.reputation ?? 0;
     return total;
+  }
+
+  // Pushes the room's open ventures to one socket. Used by the on demand
+  // request and by room:join, which hands the board over directly because the
+  // client's own request can arrive before its join completes.
+  async function emitVentureState(targetId: string, roomId: string) {
+    const room = await db.room.findUnique({
+      where: { id: roomId },
+      select: { voyageEpoch: true },
+    });
+    if (!room) return;
+    const ventures = await db.convoyVenture.findMany({
+      where: { roomId, voyageEpoch: room.voyageEpoch, status: "open" },
+      orderBy: { createdAt: "asc" },
+    });
+    io.to(targetId).emit("venture:update", {
+      roomId,
+      ventures: ventures.map(ventureSummary),
+      locked: await hasRoomClaimedVenture(roomId, room.voyageEpoch),
+    });
   }
 
   // ========== Convoy Ventures ==========
@@ -1749,8 +1793,16 @@ export function attachRealtime(httpServer: HttpServer): Server {
       );
       io.to(socket.id).emit("barter:update", {
         roomId,
-        offers: barterList(roomId),
+        offers: visibleBarterOffers(barterList(roomId), s.userId),
       });
+      // Backing and Convoy boards are also requested on mount, and that
+      // request can race ahead of this join and be dropped, so the join hands
+      // both over directly, the same way it does barter and aid.
+      io.to(socket.id).emit("loans:update", {
+        roomId,
+        loans: loanList(roomId),
+      });
+      await emitVentureState(socket.id, roomId);
       io.to(socket.id).emit("aid:update", {
         roomId,
         requests: aidList(roomId),
@@ -2048,20 +2100,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
       if (!s) return;
       const roomId = payload?.roomId ?? s.roomId;
       if (!roomId || roomId !== s.roomId) return;
-      const room = await db.room.findUnique({
-        where: { id: roomId },
-        select: { voyageEpoch: true },
-      });
-      if (!room) return;
-      const ventures = await db.convoyVenture.findMany({
-        where: { roomId, voyageEpoch: room.voyageEpoch, status: "open" },
-        orderBy: { createdAt: "asc" },
-      });
-      socket.emit("venture:update", {
-        roomId,
-        ventures: ventures.map(ventureSummary),
-        locked: await hasRoomClaimedVenture(roomId, room.voyageEpoch),
-      });
+      await emitVentureState(socket.id, roomId);
     });
 
     // [MANIFEST 04 fix] One filled venture, shared by the whole room, per
@@ -2664,7 +2703,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
           const repaySockets = userSockets.get(
             loan.redirectToUserId ?? loan.lenderId,
           );
-          if (repaySockets && (amount as number) > 0) {
+          if (repaySockets) {
             const repaid = {
               roomId,
               debtId,

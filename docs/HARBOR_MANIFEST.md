@@ -1,6 +1,6 @@
 # The Harbor Manifest: eighteen systems for PortMasters 2 Parallel Release
 
-The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the ten that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
+The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the ones that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
 
 The "situation today" paragraphs describe the codebase as it stood when each entry was written, not as it stands now, and are kept because they explain the reasoning. Where the shipped version diverged from the proposal, an "As built" note says so.
 
@@ -45,7 +45,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **System notes.** One new small object relayed by `src/server/realtime.ts` at the top of each round's Phase 1 transition, read by every client's `genResourceCard` call as one more multiplier, alongside the ones already applied there for Boons and modules.
 
-**As built.** Each client reports what it bought over `harbor:pulse:report` as it leaves Phase 1 (see `usePhaseSync`); the server adds the reports up per room and round in `roomPulseTallies`, and hands the finished tally over on the `phase:advance` that opens the next round's Phase 1. The math is `computeHarborPulse` in `src/lib/game/harborPulse.ts`: a good's share of the room's spend against an even split, scaled by 0.6 and clamped to twelve percent either way, applied by `applyHarborPulse` before the client rolls its cards. Nothing is persisted; a server restart costs one round of neutral prices.
+**As built.** Each client reports what it bought over `harbor:pulse:report` as it leaves Phase 1 (see `usePhaseSync`); every raw good the tier has unlocked is reported, with a zero for any good that captain skipped, so a good nobody in the room bought still softens. The server adds the reports up per room and round in `roomPulseTallies`, and hands the finished tally over on the `phase:advance` that opens the next round's Phase 1. The math is `computeHarborPulse` in `src/lib/game/harborPulse.ts`: a good's share of the room's spend against an even split across the tallied goods, scaled by 0.6 and clamped to twelve percent either way, applied by `applyHarborPulse` before the client rolls its cards. Nothing is persisted; a server restart costs one round of neutral prices.
 
 ### 02. Word on the Docks
 
@@ -89,13 +89,13 @@ New mechanism. Effort: substantial. **Shipped.**
 
 **The situation today.** Nothing today lets more than two captains combine toward the same trade goal at once. Every existing tool, barter, loans, Broker's Favor, tops out at two captains.
 
-**What we add.** A captain posts a Convoy Venture, an order sized larger than any single hold could fill alone, open for other captains to buy into with Gold or goods before a deadline round. If the venture fills in time, the reward splits by how much each captain actually contributed. If the deadline passes unfilled, every stake only returns in part, so joining one is a real bet on the room finishing it together, not a favor with no downside.
+**What we add.** A captain posts a Convoy Venture, an order sized larger than any one captain's stock could fill alone, open for other captains to buy into with Gold or goods before a deadline round. If the venture fills in time, the reward splits by how much each captain actually contributed. If the deadline passes unfilled, every stake only returns in part, so joining one is a real bet on the room finishing it together, not a favor with no downside.
 
 **Why this fits.** It gives the peer economy this game already leads on a fourth register entirely, pooled stakes rather than one to one trades, something neither this project nor the sibling codebase the source audit compared it against has ever attempted.
 
 **System notes.** A new record scoped to a room and voyage, contributions tracked the same way `loansGiven` already tracks lending in `src/lib/game/types.ts`, settlement resolved deterministically at the deadline round, announced over the existing `room:system` channel. This is the single largest addition on this entire list, and the first to introduce a genuinely new table to the schema.
 
-**As built.** Ventures live in the `ConvoyVenture` table, scoped by room and voyage epoch, and are settled by the server (`settleVenture` in `src/server/realtime.ts`) rather than by each client, because a venture spans rounds and outlives any one client's session. The pure money math is `src/lib/game/convoy.ts`. Three outcomes exist: filled pays 1.5 times each stake, failed refunds half, and destroyed refunds everything, which happens to every other open venture the instant one fills, since a harbor gets exactly one filled venture per voyage. Two exploit guards were added during the build: no captain may fund more than half of a target, so a venture always needs a second backer, and a deadline can never reach the voyage's final round.
+**As built.** Ventures live in the `ConvoyVenture` table, scoped by room and voyage epoch, and are settled by the server (`settleVenture` in `src/server/realtime.ts`) rather than by each client, because a venture spans rounds and outlives any one client's session. The pure money math is `src/lib/game/convoy.ts`. Three outcomes exist: filled pays 1.5 times each stake, failed refunds half, and destroyed refunds everything, which happens to every other open venture the instant one fills, since a harbor gets exactly one filled venture per voyage. Two exploit guards were added during the build: no captain may fund more than half of a target (rounded up to the next whole Gold), so a venture always needs a second backer, and a deadline can never reach the voyage's final round.
 
 ### 05. Backing
 
@@ -289,7 +289,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **System notes.** A thin queue held in memory the same way `startingRooms` and `restartingRooms` already guard against double firing in `src/server/realtime.ts`, matching two waiting captains together and routing both through the existing join flow already defined in `src/app/api/rooms/join/route.ts`.
 
-**As built.** Pure matching and tie breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring single captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** bar with an "Any waters" or tier preference selector and live waiting count.
+**As built.** Pure matching and tie breaking live in `src/lib/quickMatch.ts`; `src/server/realtime.ts` serializes `quickmatch:join` / `quickmatch:cancel` through `quickMatchSerial` and `quickMatchQueue` (capped at `QUICK_MATCH_MAX_MEMBERS = 4`, preferring single captain lone hosts first and oldest rooms next, or creating a fresh public room when two compatible solo captains are queued). `Lobby.tsx` adds a **Quick Start Match** control group to the Open Harbors header, with an "Any waters" or tier preference selector, and the panel subtitle shows the live waiting captain count.
 
 ## VI. Reading the room
 

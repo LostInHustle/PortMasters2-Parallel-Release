@@ -178,9 +178,10 @@ export function Lobby({
   useEffect(() => {
     // Kicked off on a timer rather than called straight from the effect body,
     // so the first refresh's setLoadingRooms(true) isn't a synchronous setState
-    // inside an effect (react-hooks/set-state-in-effect). Nothing changes
-    // visually: loadingRooms already starts true, so that first set changed nothing
-    // anyway, and the interval's later calls were never inside an effect body.
+    // inside an effect, which the React hooks rules do not allow. Nothing
+    // changes visually: loadingRooms already starts true, so that first set
+    // changed nothing anyway, and the interval's later calls were never inside
+    // an effect body.
     const kickoff = setTimeout(refreshRooms, 0);
     const t = setInterval(refreshRooms, 8000);
     return () => {
@@ -487,48 +488,18 @@ export function Lobby({
             <PanelHeading
               icon={Ship}
               title="Open Harbors"
-              subtitle="Create a room or join one to set sail together."
-              action={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={refreshRooms}
-                  disabled={loadingRooms}
-                >
-                  <RefreshCw
-                    className={cn("h-4 w-4", loadingRooms && "animate-spin")}
-                  />
-                </Button>
+              subtitle={
+                quickQueued
+                  ? "Searching for an open harbor or another solo captain…"
+                  : quickWaitingCount > 0
+                    ? `${quickWaitingCount} ${quickWaitingCount === 1 ? "captain" : "captains"} waiting for Quick Start`
+                    : "Create a room or join one to set sail together."
               }
-            />
-
-            {/* Quick Start Match ([MANIFEST 17]) */}
-            <div className="mt-3.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3.5">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-                      <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                      Quick Start Match
-                    </span>
-                    {quickWaitingCount > 0 && (
-                      <Pill tone="gold">
-                        {quickWaitingCount}{" "}
-                        {quickWaitingCount === 1
-                          ? "captain waiting"
-                          : "captains waiting"}
-                      </Pill>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {quickQueued
-                      ? "Searching for an open harbor or another solo captain…"
-                      : "Join an open harbor or match automatically with the next solo captain."}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+              className="max-sm:flex-wrap max-sm:gap-y-3"
+              action={
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  {/* Quick Start Match ([MANIFEST 17]): a teal control group in
+                      the panel header, not a banner, so it reads as an action. */}
                   <select
                     aria-label="Quick Start waters preference"
                     value={quickPref}
@@ -536,7 +507,7 @@ export function Lobby({
                     onChange={(e) =>
                       setQuickPref(e.target.value as QuickMatchPreference)
                     }
-                    className="h-9 rounded-lg border border-amber-500/20 bg-background/85 px-2.5 text-xs dark:border-amber-400/20 disabled:opacity-60"
+                    className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs disabled:opacity-60"
                   >
                     <option value="any">Any waters</option>
                     {DIFFICULTY_ORDER.map((key) => (
@@ -560,14 +531,26 @@ export function Lobby({
                       size="sm"
                       onClick={startQuickMatch}
                       disabled={!connected || !authed}
-                      className="pm-grad-gold h-9 rounded-lg font-semibold text-amber-950 shadow-sm hover:opacity-95"
+                      title="Join an open harbor or match automatically with the next solo captain."
+                      className="pm-grad-primary h-9 rounded-lg font-semibold text-white shadow-sm shadow-teal-700/20 hover:opacity-95"
                     >
                       <Zap className="mr-1 h-3.5 w-3.5" /> Quick Start
                     </Button>
                   )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={refreshRooms}
+                    disabled={loadingRooms}
+                  >
+                    <RefreshCw
+                      className={cn("h-4 w-4", loadingRooms && "animate-spin")}
+                    />
+                  </Button>
                 </div>
-              </div>
-            </div>
+              }
+            />
 
             {/* Create */}
             <div className="mt-3 mb-3.5 rounded-xl border border-emerald-500/15 bg-emerald-500/[0.035] p-3.5 dark:bg-emerald-500/[0.05]">

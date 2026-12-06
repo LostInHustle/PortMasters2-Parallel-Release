@@ -101,7 +101,7 @@ export function explainTransportCost(
       cost - state.modifierFlags.transport_flat_discount,
     );
     steps.push({
-      label: `${boonNameForModifierKey("transport_flat_discount")} (−${state.modifierFlags.transport_flat_discount}g)`,
+      label: `${boonNameForModifierKey("transport_flat_discount")} (${state.modifierFlags.transport_flat_discount}g off)`,
       delta: next - cost,
     });
     cost = next;
@@ -137,11 +137,15 @@ export function explainTransportCost(
   return { base, steps, final: Math.max(0, cost) };
 }
 
+// Every good crafted from Silk, so the Silk boons and modules reach the whole
+// Silk family, Tier 2 products included.
 const SILK_ORDER_ITEMS = new Set<string>([
   "Silk",
   "Brocade",
   "Sachet",
   "Cotton Clothes",
+  "Foreign Balm",
+  "Pearl String",
 ]);
 
 const FLEET_TREASURES_ITEMS = new Set<string>(["Foreign Balm", "Pearl String"]);
@@ -172,7 +176,7 @@ export function explainOrderTransportCost(
     const next = Math.max(0, bd.final - rawDiscount);
     if (next !== bd.final) {
       bd.steps.push({
-        label: "Fleet of Treasures module (−3g/Tier 2 good)",
+        label: "Fleet of Treasures module (saves 3g per Tier 2 good)",
         delta: next - bd.final,
       });
       bd.final = next;
@@ -234,7 +238,7 @@ export function explainVAT(
   if (state.modifierFlags.vat_discount) {
     const next = Math.floor(vat * (1 - state.modifierFlags.vat_discount));
     steps.push({
-      label: `${boonNameForModifierKey("vat_discount")} (−${Math.round(state.modifierFlags.vat_discount * 100)}%)`,
+      label: `${boonNameForModifierKey("vat_discount")} (${Math.round(state.modifierFlags.vat_discount * 100)}% lower)`,
       delta: next - vat,
     });
     vat = next;
@@ -242,7 +246,7 @@ export function explainVAT(
   if (hasModule(state, "tax_evasion")) {
     const next = Math.floor(vat * 0.5);
     steps.push({
-      label: "Tax Evasion Ledger module (−50%)",
+      label: "Tax Evasion Ledger module (50% lower)",
       delta: next - vat,
     });
     vat = next;
@@ -280,7 +284,7 @@ export function explainCardPrice(
   if (state.modifierFlags.purchase_discount) {
     const next = Math.floor(cost * (1 - state.modifierFlags.purchase_discount));
     steps.push({
-      label: `${boonNameForModifierKey("purchase_discount")} (−${Math.round(state.modifierFlags.purchase_discount * 100)}%)`,
+      label: `${boonNameForModifierKey("purchase_discount")} (${Math.round(state.modifierFlags.purchase_discount * 100)}% lower)`,
       delta: next - cost,
     });
     cost = next;
@@ -295,7 +299,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: `${boonNameForModifierKey("hemp_price_reduction")} (−${state.modifierFlags.hemp_price_reduction}g/Hemp)`,
+        label: `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction}g off per Hemp)`,
         delta: -reduction,
       });
       cost -= reduction;
@@ -310,7 +314,10 @@ export function explainCardPrice(
       0,
     );
     if (reduction > 0) {
-      steps.push({ label: "Kiln Cellar module (−2g/unit)", delta: -reduction });
+      steps.push({
+        label: "Kiln Cellar module (2g off per unit)",
+        delta: -reduction,
+      });
       cost -= reduction;
     }
   }
@@ -324,7 +331,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: "Foreign Quarter Pass module (−3g/unit)",
+        label: "Foreign Quarter Pass module (3g off per unit)",
         delta: -reduction,
       });
       cost -= reduction;
@@ -332,7 +339,10 @@ export function explainCardPrice(
   }
   if (hasModule(state, "smugglers_hold")) {
     const next = Math.floor(cost * 0.85);
-    steps.push({ label: "Smuggler's Hold module (−15%)", delta: next - cost });
+    steps.push({
+      label: "Smuggler's Hold module (15% lower)",
+      delta: next - cost,
+    });
     cost = next;
   }
 
@@ -371,14 +381,14 @@ export function explainExpectedPrice(
       min = Math.floor(min * factor);
       max = Math.floor(max * factor);
       modifiers.push(
-        `${boonNameForModifierKey("purchase_discount")} (−${Math.round(state.modifierFlags.purchase_discount * 100)}%)`,
+        `${boonNameForModifierKey("purchase_discount")} (${Math.round(state.modifierFlags.purchase_discount * 100)}% lower)`,
       );
     }
     if (itemType === "Hemp" && state.modifierFlags.hemp_price_reduction) {
       min = Math.max(0, min - state.modifierFlags.hemp_price_reduction);
       max = Math.max(0, max - state.modifierFlags.hemp_price_reduction);
       modifiers.push(
-        `${boonNameForModifierKey("hemp_price_reduction")} (−${state.modifierFlags.hemp_price_reduction}g/unit)`,
+        `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction}g off per unit)`,
       );
     }
     if (
@@ -387,7 +397,7 @@ export function explainExpectedPrice(
     ) {
       min = Math.max(0, min - 2);
       max = Math.max(0, max - 2);
-      modifiers.push("Kiln Cellar module (−2g/unit)");
+      modifiers.push("Kiln Cellar module (2g off per unit)");
     }
     if (
       (itemType === "Spices" || itemType === "Pearls") &&
@@ -395,12 +405,12 @@ export function explainExpectedPrice(
     ) {
       min = Math.max(0, min - 3);
       max = Math.max(0, max - 3);
-      modifiers.push("Foreign Quarter Pass module (−3g/unit)");
+      modifiers.push("Foreign Quarter Pass module (3g off per unit)");
     }
     if (hasModule(state, "smugglers_hold")) {
       min = Math.floor(min * 0.85);
       max = Math.floor(max * 0.85);
-      modifiers.push("Smuggler's Hold module (−15%)");
+      modifiers.push("Smuggler's Hold module (15% lower)");
     }
   }
 

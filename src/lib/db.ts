@@ -16,9 +16,9 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Prisma 7's "client" engine (the default for prisma-client-js now, see
-// prisma/schema.prisma) has no bundled query engine binary; it talks to
-// the database through a driver adapter instead. better-sqlite3 is
+// Prisma 7's "client" engine (the default for the Prisma client generator
+// now, see prisma/schema.prisma) has no bundled query engine binary; it talks
+// to the database through a driver adapter instead. The SQLite driver is
 // Prisma's own adapter for plain file based SQLite, the same database
 // this project already uses, so the actual connection (and DATABASE_URL)
 // stay the same as before, just plugged in through this adapter rather

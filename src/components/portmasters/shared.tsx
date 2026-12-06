@@ -185,7 +185,6 @@ export function EmptyState({
   hint,
   className,
 }: {
-  icon?: LucideIcon;
   title: React.ReactNode;
   hint?: React.ReactNode;
   className?: string;

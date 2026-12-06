@@ -87,7 +87,7 @@ test("arePreferencesCompatible and resolveMatchedDifficulty pair preferences cle
 
 suite("quickMatch :: open room eligibility and priority");
 
-test("pickOpenRoomForQuickMatch ignores private, started, mid-game, own, or full rooms", () => {
+test("pickOpenRoomForQuickMatch ignores private, started, mid game, own, or full rooms", () => {
   const fullMembers = Array.from(
     { length: QUICK_MATCH_MAX_MEMBERS },
     (_, i) => `u${i}`,
@@ -107,7 +107,7 @@ test("pickOpenRoomForQuickMatch ignores private, started, mid-game, own, or full
   );
 });
 
-test("pickOpenRoomForQuickMatch prioritizes 1-member lone hosts and oldest waiting rooms", () => {
+test("pickOpenRoomForQuickMatch prioritizes lone hosts and oldest waiting rooms", () => {
   const candidates = [
     room({
       id: "two_old",
@@ -128,12 +128,12 @@ test("pickOpenRoomForQuickMatch prioritizes 1-member lone hosts and oldest waiti
   assertEqual(
     pickOpenRoomForQuickMatch(candidates, "me", "any")?.id,
     "solo_oldest",
-    "picks the oldest 1-member waiting room first",
+    "picks the oldest waiting room with one member first",
   );
   assertEqual(
     pickOpenRoomForQuickMatch([candidates[0]], "me", "any")?.id,
     "two_old",
-    "still fills 2-3 member open rooms when no 1-member room is open",
+    "still fills open rooms with two or three members when no lone host room is open",
   );
 });
 

@@ -207,8 +207,8 @@ model CaptainLegacy {
   statsByDifficulty String @default("{}")
 
   // Daily Check In (see src/lib/game/checkin.ts). checkInCount is how many
-  // days of the current 7-day cycle have been claimed (0..6, wrapping to 0
-  // the moment Day 7 is claimed); lastCheckInDate is the "YYYY-MM-DD" UTC
+  // days of the current 7 day cycle have been claimed (0..6, wrapping to 0
+  // the moment Day 7 is claimed); lastCheckInDate is the UTC ISO date
   // key of the most recent claim, which enforces one claim per day. Kept on
   // this account level table since check in, like Renown, spans every room.
   checkInCount    Int     @default(0)

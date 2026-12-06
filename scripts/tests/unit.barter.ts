@@ -30,6 +30,7 @@ import {
   settleBarterTrade,
   completeBarterPhase,
   getOwnedAmount,
+  nextPhase,
 } from "../../src/lib/game/engine";
 
 // A captain mid voyage, holding the founding stock (Hemp 8, Silk 5, Tea 3)
@@ -361,6 +362,25 @@ test("advances to worker management whether or not anything was refunded", () =>
     "worker_mgmt",
     "the phase should advance with nothing to refund",
   );
+});
+
+suite("nextPhase :: barter");
+
+test("the control bar's Next Phase returns open offers rather than losing the escrowed goods", () => {
+  const g = captain();
+  g.phase = "barter";
+  const logs: string[] = [];
+  postBarterOffer(g, "Hemp", 3, "Silk", 1, logs);
+  assertEqual(g.inventory.Hemp, 5, "setup: Hemp escrowed");
+  nextPhase(g, { seedBase: "barter test" }, logs, [
+    { item: "Hemp", amount: 3 },
+  ]);
+  assertEqual(
+    g.inventory.Hemp,
+    8,
+    "the escrowed Hemp comes back when bartering ends early",
+  );
+  assertEqual(g.phase, "worker_mgmt", "bartering still ends");
 });
 
 const ok = summary();

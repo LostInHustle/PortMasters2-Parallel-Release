@@ -15,10 +15,11 @@
 // =====================================================================
 
 // Turns a round's raw summed quantities into a small per item price
-// multiplier: an item the room leaned into harder than an even three way
-// split gets pricier, one nobody touched gets cheaper. PULSE_CAP bounds it
-// to a lean rather than a shove, and an empty or missing tally (round 1, or
-// a round nobody reported for) is neutral rather than guessed at.
+// multiplier: an item the room leaned into harder than an even split across
+// the goods on offer gets pricier, one nobody touched gets cheaper.
+// PULSE_CAP bounds it to a lean rather than a shove, and an empty or missing
+// tally (round 1, or a round nobody reported for) is neutral rather than
+// guessed at.
 export const PULSE_CAP = 0.12;
 const PULSE_SENSITIVITY = 0.6;
 
@@ -29,7 +30,12 @@ export function computeHarborPulse(
   const items = Object.keys(tally);
   const total = items.reduce((sum, k) => sum + tally[k], 0);
   if (total <= 0 || items.length === 0) return {};
-  const baseline = 1 / 3; // Hemp, Silk, Tea: an even split of the harbor's buying
+  // An even split across every good in this round's tally. The client seeds
+  // zeros for the goods nobody bought (see tallyPurchasesByResource), so this
+  // set is every raw good on the board and the nudges sum to zero: the pulse
+  // redistributes prices around the seeded roll instead of pulling the whole
+  // market one way.
+  const baseline = 1 / items.length;
   const out: Record<string, number> = {};
   for (const item of items) {
     const share = tally[item] / total;

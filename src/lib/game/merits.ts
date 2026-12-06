@@ -38,9 +38,9 @@ export type MeritId =
   | "eye_of_the_storm";
 
 // No icon field here on purpose: this file stays framework agnostic (see
-// the header), so the lucide-react icon for each id lives client side
+// the header), so the Lucide icon for each id lives client side
 // instead, in the MeritIcon component in src/components/portmasters/shared.tsx.
-export type MeritDef = { id: MeritId; name: string; desc: string };
+type MeritDef = { id: MeritId; name: string; desc: string };
 
 // minLevel/minScore below intentionally read from RENOWN_TITLES and
 // MERCHANT_RATINGS rather than repeating the numbers, so a future tier
@@ -102,7 +102,7 @@ export function meritById(id: string): MeritDef | undefined {
 // src/server/realtime.ts for where each field comes from). All the
 // "new" fields already include this voyage's own contribution, since the
 // caller has usually just computed them anyway for Renown.
-export type MeritEvalInput = {
+type MeritEvalInput = {
   newVoyagesCompleted: number;
   crowned: boolean;
   priorSeaMasterCrowns: number;

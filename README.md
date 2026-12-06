@@ -44,15 +44,15 @@ The source folder `src/components/portmasters` and a few `localStorage` keys suc
 
 Every round runs the same seven steps, and every captain in the room moves through them together. Nobody advances until everyone still active has readied up.
 
-| Step                | What happens                                                             |
-| ------------------- | ------------------------------------------------------------------------ |
-| Boon draft          | Draw from a fresh pool of boons that bend the rules for the coming round |
-| Phase 1: Purchase   | Buy raw materials from the port market                                   |
-| Barter              | Trade goods and Gold directly with the other captains                    |
-| Artisan management  | Hire artisans and assign what each of them crafts                        |
-| Phase 2: Orders     | Fill trade orders for Gold and Reputation                                |
-| Phase 3: Settlement | Production lands, wages and maintenance come due, pirates may find you   |
-| Phase 4: Shipyard   | Upgrade the ship, draft and rig modules                                  |
+| Step                | What happens                                                              |
+| ------------------- | ------------------------------------------------------------------------- |
+| Boon draft          | Draw from a fresh pool of boons that bend the rules for the coming round  |
+| Phase 1: Purchase   | Buy raw materials from the port market                                    |
+| Barter              | Trade goods and Gold directly with the other captains                     |
+| Artisan management  | Hire artisans and assign what each of them crafts                         |
+| Phase 2: Orders     | Fill trade orders for Gold and Reputation                                 |
+| Phase 3: Settlement | Production lands, pirates may strike, then wages and maintenance come due |
+| Phase 4: Shipyard   | Upgrade the ship, draft and rig modules                                   |
 
 ### Difficulty tiers
 
@@ -139,7 +139,7 @@ Two consequences of the same trade are worth knowing. Gold moved between captain
 ## Tech stack
 
 - Next.js 16 (App Router), React 19, TypeScript
-- Tailwind CSS v4 with shadcn/ui components (the New York style) on Radix primitives, plus framer-motion for phase transitions, lucide-react for icons, sonner for toasts and next-themes for dark mode
+- Tailwind CSS v4 with shadcn/ui components (the New York style) on Radix primitives, plus Framer Motion for phase transitions, Lucide icons, sonner for toasts and next themes for dark mode
 - Prisma 7 backed by SQLite through the `@prisma/adapter-better-sqlite3` driver adapter (Prisma 7's default client engine ships no query engine binary, see [Database and Prisma](#database-and-prisma))
 - Socket.IO, wired into a custom server rather than the default Next.js one
 - Zod for request validation on the API routes

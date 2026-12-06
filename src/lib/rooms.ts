@@ -90,7 +90,7 @@ export async function joinRoom(
 // ========== Leaving ==========
 // Drop their seat, hand off the host crown if they were holding it, and
 // remove the room entirely once nobody is left in it.
-export type LeaveRoomResult =
+type LeaveRoomResult =
   { roomDeleted: true } | { roomDeleted: false; newHostId: string | null };
 
 export async function leaveRoomForUser(

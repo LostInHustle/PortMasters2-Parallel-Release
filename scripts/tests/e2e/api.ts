@@ -10,7 +10,7 @@ import type { Difficulty } from "../../../src/lib/game/difficulty";
 import { SESSION_COOKIE_NAME } from "../../../src/lib/auth";
 import type { PublicUser } from "../../../src/lib/publicUser";
 
-export type RoomSummary = {
+type RoomSummary = {
   id: string;
   code: string;
   name: string;

@@ -220,17 +220,23 @@ function genResourceCard(
 }
 
 // [MANIFEST 01: The Harbor Pulse] What this captain bought this Phase 1,
-// summed by raw resource only (Hemp, Silk, Tea), the same set genResourceCard
-// prices. Finished product purchase cards (genProductPurchaseCard) don't
-// count, the pulse is about the harbor leaning into a raw good, not about who
-// bought a finished Sachet. Read once, right before completePhase1 clears
-// purchasedCards/resourceCards, and relayed to the server (see
-// src/lib/usePhaseSync.ts) so it can fold this captain's draw into the
-// room wide tally the next round's pulse is built from.
+// summed by raw resource across every raw good the tier has unlocked, the
+// same set genResourceCard prices. Every unlocked good starts at zero, even
+// the ones this captain never bought: a zero is the signal that lets the
+// pulse soften a good the room ignored, so dropping it here would silently
+// disable that half of the formula. Finished product purchase cards
+// (genProductPurchaseCard) don't count, the pulse is about the harbor leaning
+// into a raw good, not about who bought a finished Sachet. Read once, right
+// before completePhase1 clears purchasedCards/resourceCards, and relayed to
+// the server (see src/lib/usePhaseSync.ts) so it can fold this captain's draw
+// into the room wide tally the next round's pulse is built from.
 export function tallyPurchasesByResource(
   state: GameState,
 ): Record<string, number> {
   const out: Record<string, number> = {};
+  for (const item of unlockedResources(state.difficulty, state.currentRound)) {
+    out[item] = 0;
+  }
   for (const id of state.purchasedCards) {
     const card = state.resourceCards.find((c) => c.id === id);
     if (!card || card.isProductCard) continue;

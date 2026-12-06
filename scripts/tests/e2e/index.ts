@@ -17,22 +17,41 @@ import { run as barterAndChat } from "./scenarios/barterAndChat";
 import { run as adminConsole } from "./scenarios/adminConsole";
 import { run as quickStartMatch } from "./scenarios/quickStartMatch";
 
+// Runs a group of scenarios against one fresh app instance, so each group
+// starts from an empty harbor and nothing it leaves behind reaches the next.
+async function withFreshServer(
+  run: (baseUrl: string) => Promise<void>,
+  port?: number,
+) {
+  const server = await startTestServer(port);
+  console.log(`Ready at ${server.baseUrl}`);
+  try {
+    await run(server.baseUrl);
+  } finally {
+    await server.stop();
+  }
+}
+
+// Quick Start pairs a solo captain with any lone host already in the harbor,
+// so it gets an instance of its own. On a shared one it would join a room that
+// an earlier scenario left open instead of queueing. A separate port keeps it
+// clear of the first instance while that one is still shutting down.
+const QUICK_START_PORT = 2300;
+
 async function main() {
   console.log("Starting an isolated app instance for the E2E suite...");
-  const server = await startTestServer();
-  console.log(`Ready at ${server.baseUrl}`);
-
   try {
-    await notificationCap(server.baseUrl);
-    await multiplayerReadyGate(server.baseUrl);
-    await reloadMidVoyage(server.baseUrl);
-    await rapidActions(server.baseUrl);
-    await barterAndChat(server.baseUrl);
-    await adminConsole(server.baseUrl);
-    await quickStartMatch(server.baseUrl);
+    await withFreshServer(async (baseUrl) => {
+      await notificationCap(baseUrl);
+      await multiplayerReadyGate(baseUrl);
+      await reloadMidVoyage(baseUrl);
+      await rapidActions(baseUrl);
+      await barterAndChat(baseUrl);
+      await adminConsole(baseUrl);
+    });
+    await withFreshServer(quickStartMatch, QUICK_START_PORT);
   } finally {
     await closeBrowser();
-    await server.stop();
   }
 
   const ok = summary();

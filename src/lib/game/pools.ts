@@ -108,15 +108,3 @@ export function unlockedResourceDraw(
   const total = weights.reduce((sum, w) => sum + w, 0) || 1;
   return { items, probs: weights.map((w) => w / total) };
 }
-
-// Whether a good arrived with a charter rather than being part of the founding
-// trade. Used by the charter scoped boon and module effects, which pay out on
-// the new lane's goods only.
-export function isCharterGood(item: string): boolean {
-  return (
-    (RESOURCES_TIER1 as readonly string[]).includes(item) ||
-    (PRODUCTS_TIER1 as readonly string[]).includes(item) ||
-    (RESOURCES_TIER2 as readonly string[]).includes(item) ||
-    (PRODUCTS_TIER2 as readonly string[]).includes(item)
-  );
-}

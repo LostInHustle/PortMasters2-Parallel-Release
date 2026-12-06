@@ -72,6 +72,12 @@ export function usePhaseSync(
   const pendingFn = useRef<((g: GameState, logs: string[]) => void) | null>(
     null,
   );
+  // Set while the restart handler waits on its legacy refetch, so a
+  // room:started that lands during that await is not discarded by the
+  // "already moved on" guard. The deferred draft starts right after the
+  // restart, in the same dispatch order.
+  const restartingRef = useRef(false);
+  const deferredStartRef = useRef(false);
 
   // Keep the latest game snapshot available to the listeners below
   // without resubscribing them on every change.
@@ -92,7 +98,12 @@ export function usePhaseSync(
   useEffect(() => {
     if (!socket) return;
 
-    const onReadyUpdate = (data: ReadyState & { roomId: string }) => {
+    const onReadyUpdate = (
+      data: ReadyState & {
+        roomId: string;
+        harborPulse?: Record<string, number>;
+      },
+    ) => {
       if (data.roomId !== roomId) return;
       setReady(data);
       const g = gameRef.current;
@@ -107,7 +118,7 @@ export function usePhaseSync(
       // transition, executing it locally catches us up by exactly one
       // phase, the one the room just left.  If the room somehow
       // advanced multiple phases (extremely rare), the next
-      // phase:ready_update heartbeat will trigger another catch up step.
+      // phase:ready_update event will trigger another catch up step.
       const serverRank = checkpointRank(data.round, data.phase);
       const clientRank = checkpointRank(g.currentRound, String(g.phase));
       if (
@@ -116,10 +127,25 @@ export function usePhaseSync(
         serverRank > clientRank &&
         pendingFn.current
       ) {
+        // Mirror the missed phase:advance exactly. Leaving phase 1 is the
+        // one moment this captain's purchases can still reach the next
+        // pulse, so report them here too. Entering phase 1 needs the pulse
+        // the server now includes in this payload, or this captain's market
+        // would be missing the nudge everyone else already applied.
+        if (String(g.phase) === "1") {
+          socket.emit("harbor:pulse:report", {
+            roomId,
+            round: g.currentRound,
+            tally: tallyPurchasesByResource(g),
+          });
+        }
         const fn = pendingFn.current;
         pendingFn.current = null;
         setWaiting(false);
-        act(fn);
+        act((state, logs) => {
+          if (data.harborPulse) applyHarborPulse(state, data.harborPulse);
+          fn(state, logs);
+        });
         return;
       }
 
@@ -172,8 +198,9 @@ export function usePhaseSync(
       // round (purchasedCards/resourceCards are about to be cleared by the
       // pending completePhase1 below), so this is the one moment this
       // captain's own draw can still be read and handed to the server for
-      // next round's pulse. A captain who bought nothing still reports an
-      // empty tally, exactly like everyone else who sits this round out.
+      // next round's pulse. A captain who bought nothing still reports a
+      // tally of zeros for every unlocked good, which is exactly the signal
+      // that softens those goods next round.
       if (String(g.phase) === "1") {
         socket.emit("harbor:pulse:report", {
           roomId,
@@ -196,6 +223,14 @@ export function usePhaseSync(
     };
     const onStarted = (data: { roomId: string }) => {
       if (data.roomId !== roomId) return;
+      // A restart's legacy refetch may still be in flight. Defer this start
+      // until the restart has reset the local voyage, otherwise the guard
+      // below reads the old voyage and drops the only room:started this
+      // client will ever receive.
+      if (restartingRef.current) {
+        deferredStartRef.current = true;
+        return;
+      }
       const g = gameRef.current;
       // Only the captains still sitting in the lobby need to act on this;
       // anyone who has already moved on (a late reconnect, say) ignores it.
@@ -220,6 +255,7 @@ export function usePhaseSync(
       difficulty?: string;
     }) => {
       if (data.roomId !== roomId) return;
+      restartingRef.current = true;
       pendingFn.current = null;
       setWaiting(false);
       setStartError(null);
@@ -251,6 +287,17 @@ export function usePhaseSync(
           normalizeDifficulty(data.difficulty ?? state.difficulty),
         ),
       );
+      restartingRef.current = false;
+      if (deferredStartRef.current) {
+        deferredStartRef.current = false;
+        // Queued after the restart above, so this runs against the fresh
+        // voyage. The guard keeps a duplicate replay from rerolling a draft
+        // that already started.
+        act((state, logs) => {
+          if (state.currentRound === 1 && String(state.phase) === "0")
+            startBoonDrafting(state, logs);
+        });
+      }
     };
 
     socket.on("phase:ready_update", onReadyUpdate);

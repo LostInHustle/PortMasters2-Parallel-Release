@@ -39,7 +39,7 @@ export function Shipyard({
   return (
     <div className="max-w-2xl mx-auto">
       <div className="text-2xl font-bold text-center mb-4">
-        🚢 Shipyard & Module Rigging
+        🚢 Shipyard & Modules
       </div>
       <div className="rounded-xl border-2 border-teal-500/20 bg-teal-500/[0.04] p-5 my-4">
         <div className="text-base font-bold text-teal-700 dark:text-teal-300">

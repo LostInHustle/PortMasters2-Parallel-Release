@@ -110,7 +110,7 @@ export function plausibleCeiling(perRound: number, roundsElapsed: number) {
 // is how honest players lose voyages.
 const SUSPECT_FRACTION = 10;
 
-export type IntegritySeverity = "ok" | "suspect" | "impossible";
+type IntegritySeverity = "ok" | "suspect" | "impossible";
 
 // ========== Reading a save ==========
 // Both fields are optional, and that is the point. An earlier version
@@ -119,7 +119,7 @@ export type IntegritySeverity = "ok" | "suspect" | "impossible";
 // them out: { money: 9999999 } with no score was never judged at all, and the
 // forged Gold was written exactly as sent. Whatever is readable is judged;
 // whatever is not is passed over.
-export type SaveSnapshot = { money?: number; score?: number };
+type SaveSnapshot = { money?: number; score?: number };
 
 // A save is a free form JSON blob written by a client, so every field here is
 // treated as untrusted input rather than as a number. Null is returned only
@@ -135,7 +135,7 @@ export function snapshotFromSave(data: unknown): SaveSnapshot | null {
   return snapshot;
 }
 
-export type IntegrityFinding = {
+type IntegrityFinding = {
   field: "money" | "score";
   value: number;
   // The threshold this value actually crossed, which is the suspect one for a
@@ -145,7 +145,7 @@ export type IntegrityFinding = {
   threshold: number;
 };
 
-export type IntegrityVerdict = {
+type IntegrityVerdict = {
   plausible: boolean;
   severity: IntegritySeverity;
   findings: IntegrityFinding[];

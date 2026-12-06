@@ -150,7 +150,7 @@ test("APPLY trims the ledger to 500 entries, but newLines still reports the true
   assertEqual(
     s.logs.length,
     500,
-    "the ledger itself should stay pinned at the 500-entry cap",
+    "the ledger itself should stay pinned at the cap of 500 entries",
   );
   // This is the assertion that would have failed before the fix: a
   // length difference approach sees state.logs.length go 500 -> 500 (no change)
@@ -231,6 +231,46 @@ test("SET_SAVING updates only saving/lastSavedAt, leaving game/logs/newLines unt
   assertEqual(s1.game, s0.game, "SET_SAVING should not touch game");
   assertEqual(s1.logs, s0.logs, "SET_SAVING should not touch logs");
   assertEqual(s1.newLines, s0.newLines, "SET_SAVING should not touch newLines");
+});
+
+suite("session reducer :: provisional and failed saves");
+
+test("a stand in game from a timed out load is provisional, and a real save replaces it", () => {
+  const standIn = reducer(freshState(), {
+    type: "START_FRESH",
+    checkpoint: null,
+    provisional: true,
+  });
+  assert(
+    standIn.provisional === true,
+    "the stand in game should be provisional",
+  );
+  const real = reducer(standIn, {
+    type: "INIT",
+    game: createInitialGameState(),
+    logs: [],
+  });
+  assert(real.provisional === false, "a real save should clear the flag");
+});
+
+test("a failed autosave is reported, and the next successful save clears it", () => {
+  const s0 = reducer(freshState(), {
+    type: "INIT",
+    game: createInitialGameState(),
+    logs: [],
+  });
+  const failed = reducer(s0, {
+    type: "SET_SAVING",
+    saving: false,
+    at: 1,
+    failed: true,
+  });
+  assert(failed.saveFailed === true, "a failed save should be reported");
+  const saved = reducer(failed, { type: "SET_SAVING", saving: false, at: 2 });
+  assert(
+    saved.saveFailed === false,
+    "a successful save should clear the report",
+  );
 });
 
 const ok = summary();

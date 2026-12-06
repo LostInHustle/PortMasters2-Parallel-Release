@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 
-export type AidRequest = {
+type AidRequest = {
   id: string;
   fromUserId: string;
   fromName: string;
