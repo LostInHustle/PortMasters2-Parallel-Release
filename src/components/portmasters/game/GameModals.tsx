@@ -11,8 +11,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scrollArea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   tutorialSteps,
+  type GuideDocument,
+  type GuideSection,
   type GuideTone,
   type TutorialCallout,
 } from "@/lib/game/constants";
@@ -46,44 +49,64 @@ import {
 } from "lucide-react";
 import type { NotificationItem } from "@/lib/useNotifications";
 
-const GUIDE_MODAL_CLASS = "max-h-[86dvh] p-4 sm:p-5 sm:max-w-[min(44rem,86vw)]";
+// Both help modals share one frame, so they read as one family. The box has a
+// fixed height: it does not resize between tutorial steps or guide tabs, and
+// only the body scrolls. Three overrides of the shared dialog are deliberate:
+// the shell scrolls as a whole (so its wrapper is pinned to the shell height
+// and the body does the scrolling), its 92dvh cap is lifted because this
+// frame already fits the viewport, and on short landscape screens the height
+// is marked !important because Tailwind emits the base height after the
+// variant.
+const HELP_FRAME_CLASS = [
+  "h-[min(40rem,calc(100dvh-2rem))] max-h-none max-w-[calc(100%-2rem)] gap-0 p-0",
+  "[@media(max-height:540px)]:!h-[calc(100dvh-1rem)]",
+  "[&>div]:h-full [&>div]:gap-0 [&>div]:overflow-hidden",
+].join(" ");
 
-const TUTORIAL_MODAL_CLASS =
-  "max-h-[86dvh] p-4 sm:p-5 sm:max-w-[min(38rem,84vw)]";
-
-const TUTORIAL_PHASE_CARD: Record<GuideTone, string> = {
-  sea: "bg-[#E0F2F1] border-l-[3px] border-[#009688] dark:bg-teal-950/45 dark:border-teal-400",
-  emerald:
-    "bg-[#E8F5E9] border-l-[3px] border-[#4CAF50] dark:bg-emerald-950/45 dark:border-emerald-400",
-  amber:
-    "bg-[#FFF8E1] border-l-[3px] border-[#FFA000] dark:bg-amber-950/45 dark:border-amber-400",
-  rose: "bg-[#FCE4EC] border-l-[3px] border-[#E91E63] dark:bg-rose-950/45 dark:border-rose-400",
-  violet:
-    "bg-[#F3E5F5] border-l-[3px] border-[#9C27B0] dark:bg-violet-950/45 dark:border-violet-400",
-  sky: "bg-[#E3F2FD] border-l-[3px] border-[#2196F3] dark:bg-sky-950/45 dark:border-sky-400",
-};
-
-const TUTORIAL_CENTER_CARD: Record<GuideTone, string> = {
-  sea: "bg-[#E0F2F1] dark:bg-teal-950/45",
-  emerald: "bg-[#E8F5E9] dark:bg-emerald-950/45",
-  amber: "bg-[#FFF8E1] dark:bg-amber-950/45",
-  rose: "bg-[#FCE4EC] dark:bg-rose-950/45",
-  violet: "bg-[#F3E5F5] dark:bg-violet-950/45",
-  sky: "bg-[#E3F2FD] dark:bg-sky-950/45",
+// Harbor tones, from the same palette as the rest of the app (see the Pill
+// tones in shared.tsx). Full class names only, so Tailwind can see every one.
+const TONE: Record<GuideTone, { edge: string; tint: string; ring: string }> = {
+  sea: {
+    edge: "border-l-teal-500",
+    tint: "bg-teal-500/[0.08]",
+    ring: "border-teal-500/35",
+  },
+  emerald: {
+    edge: "border-l-emerald-500",
+    tint: "bg-emerald-500/[0.08]",
+    ring: "border-emerald-500/35",
+  },
+  amber: {
+    edge: "border-l-amber-500",
+    tint: "bg-amber-500/[0.1]",
+    ring: "border-amber-500/40",
+  },
+  rose: {
+    edge: "border-l-rose-500",
+    tint: "bg-rose-500/[0.08]",
+    ring: "border-rose-500/35",
+  },
+  violet: {
+    edge: "border-l-violet-500",
+    tint: "bg-violet-500/[0.08]",
+    ring: "border-violet-500/35",
+  },
+  sky: {
+    edge: "border-l-sky-500",
+    tint: "bg-sky-500/[0.08]",
+    ring: "border-sky-500/35",
+  },
 };
 
 const CALLOUT_STYLES: Record<TutorialCallout["tone"], string> = {
-  sea: "rounded-[6px] border border-[#009688] bg-[#E0F2F1] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-teal-950/40 dark:border-teal-500/70 dark:text-foreground/95",
-  emerald:
-    "rounded-[8px] border-2 border-[#4CAF50] bg-[#E8F5E9] p-3 text-center text-[15px] text-neutral-900 dark:bg-emerald-950/45 dark:border-emerald-500 dark:text-foreground",
-  amber:
-    "rounded-[6px] border border-[#FFA000] bg-[#FFF8DC] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-amber-950/40 dark:border-amber-500/70 dark:text-foreground/95",
-  rose: "rounded-[6px] border border-[#E91E63] bg-[#FCE4EC] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-rose-950/40 dark:border-rose-500/70 dark:text-foreground/95",
-  violet:
-    "rounded-[6px] border border-[#9C27B0] bg-[#F3E5F5] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-violet-950/40 dark:border-violet-500/70 dark:text-foreground/95",
-  sky: "rounded-[6px] border border-[#2196F3] bg-[#E3F2FD] p-[9px] text-[13px] leading-normal text-neutral-900 dark:bg-sky-950/40 dark:border-sky-500/70 dark:text-foreground/95",
+  sea: `rounded-xl border px-4 py-3 leading-relaxed ${TONE.sea.ring} ${TONE.sea.tint}`,
+  emerald: `rounded-xl border-2 px-4 py-4 text-center text-[15px] font-semibold leading-relaxed ${TONE.emerald.ring} ${TONE.emerald.tint}`,
+  amber: `rounded-xl border px-4 py-3 leading-relaxed ${TONE.amber.ring} ${TONE.amber.tint}`,
+  rose: `rounded-xl border px-4 py-3 leading-relaxed ${TONE.rose.ring} ${TONE.rose.tint}`,
+  violet: `rounded-xl border px-4 py-3 leading-relaxed ${TONE.violet.ring} ${TONE.violet.tint}`,
+  sky: `rounded-xl border px-4 py-3 leading-relaxed ${TONE.sky.ring} ${TONE.sky.tint}`,
   danger:
-    "rounded-[6px] bg-[#C62828] p-3 text-center text-[14px] font-bold leading-[1.7] text-white dark:bg-[#B71C1C]",
+    "rounded-xl bg-rose-600 px-4 py-3 text-center text-sm font-semibold leading-relaxed text-white dark:bg-rose-700",
 };
 
 const CARD_GRID_CLASSES: Record<2 | 3, string> = {
@@ -114,7 +137,7 @@ function RichText({ text }: { text: string }) {
 
 function KbdBadge({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded-[3px] border border-[#ccc] bg-[#eee] px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-900 dark:border-white/20 dark:bg-white/10 dark:text-foreground">
+    <kbd className="rounded border border-border bg-muted/70 px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium whitespace-nowrap text-foreground/90">
       {children}
     </kbd>
   );
@@ -140,47 +163,252 @@ function KbdText({ text, keys }: { text: string; keys: string[] }) {
   );
 }
 
-// The Navigation Guide and the Trade Strategy Advice are the same modal
-// around different text: a title, an icon, and a block of tier aware copy
-// from src/lib/game/constants.ts. One component, two call sites.
-export function TextModal({
+// The Navigation Guide and the Trade Strategy Advice are the same modal around
+// different copy: a title, an icon, and a GuideDocument from
+// src/lib/game/constants.ts. The document's own tabs group its sections, each
+// section sits in a two column grid, and a colSpan of 2 takes the full row.
+// The plain text builders (guideText / tipsText) stay in constants for the
+// unit tests and for any copy that needs one string.
+export function GuideModal({
   open,
   onOpenChange,
   title,
   description,
   icon,
-  text,
+  guide,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
-  // Read by screen readers only; the visible content is the text itself.
+  // Read by screen readers only; the visible content is the guide itself.
   description: string;
   icon: React.ReactNode;
-  text: string;
+  guide: GuideDocument;
 }) {
+  const tabs = guide.tabs ?? [{ id: "all", label: "All" }];
+  const firstTab = tabs[0].id;
+  const [tab, setTab] = useState(firstTab);
+
+  function close() {
+    setTab(firstTab);
+    onOpenChange(false);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={GUIDE_MODAL_CLASS}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            {icon}
-            {title}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {description}
-          </DialogDescription>
-        </DialogHeader>
-        <pre className="whitespace-pre-wrap font-sans text-[12.5px] sm:text-[13px] leading-relaxed bg-muted/40 rounded-lg p-3.5 sm:p-4 max-h-[min(60dvh,calc(86dvh-8.5rem))] overflow-y-auto pm-scroll">
-          {text}
-        </pre>
-        <div className="flex justify-end">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) setTab(firstTab);
+        onOpenChange(v);
+      }}
+    >
+      <DialogContent className={cn(HELP_FRAME_CLASS, "sm:max-w-[42rem]")}>
+        <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+          <DialogHeader className="shrink-0 gap-0 px-6 pt-6 pr-14 pb-4 text-left [@media(max-height:540px)]:pt-4 [@media(max-height:540px)]:pb-3">
+            <DialogTitle className="flex items-center gap-2.5 text-lg leading-snug font-semibold">
+              {icon}
+              {title}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {description}
+            </DialogDescription>
+          </DialogHeader>
+
+          <Tabs
+            value={tab}
+            onValueChange={setTab}
+            className="flex min-h-0 flex-col gap-0"
+          >
+            <TabsList className="mx-6 grid h-auto w-auto auto-cols-max grid-flow-col justify-start overflow-x-auto sm:auto-cols-fr">
+              {tabs.map((t) => (
+                <TabsTrigger
+                  key={t.id}
+                  value={t.id}
+                  className="px-3 py-1.5 text-[13px] whitespace-nowrap"
+                >
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {tabs.map((t) => {
+              const sections = guide.sections.filter(
+                (s) => (s.tab ?? firstTab) === t.id,
+              );
+              const lead = t.id === firstTab;
+              return (
+                <TabsContent
+                  key={t.id}
+                  value={t.id}
+                  className="pm-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-5 outline-none [@media(max-height:540px)]:pt-3 [@media(max-height:540px)]:pb-3"
+                >
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {lead && guide.overview && (
+                      <OverviewCards overview={guide.overview} />
+                    )}
+                    {lead && guide.overview && (
+                      <PhasesCard overview={guide.overview} />
+                    )}
+                    {sections.map((section) => (
+                      <GuideSectionCard key={section.id} section={section} />
+                    ))}
+                    {lead && guide.shortcuts && guide.shortcuts.length > 0 && (
+                      <ShortcutsCard shortcuts={guide.shortcuts} />
+                    )}
+                  </div>
+                </TabsContent>
+              );
+            })}
+          </Tabs>
+
+          <div className="flex shrink-0 items-center justify-between gap-4 border-t px-6 py-3.5 [@media(max-height:540px)]:py-2.5">
+            {guide.closingNote && (
+              <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
+                {guide.closingNote}
+              </p>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="ml-auto"
+              onClick={close}
+            >
+              Close
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// The waters and the objective open the first tab as two quiet summary cards,
+// so the guide's header stays one line tall on every screen.
+function OverviewCards({
+  overview,
+}: {
+  overview: NonNullable<GuideDocument["overview"]>;
+}) {
+  return (
+    <>
+      <section className="rounded-xl bg-muted/60 p-4">
+        <p className="text-[11px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+          🌊 These Waters
+        </p>
+        <p className="mt-1.5 text-sm font-semibold">{overview.watersLabel}</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+          {overview.watersSummary}
+        </p>
+      </section>
+      <section className="rounded-xl bg-muted/60 p-4">
+        <p className="text-[11px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+          🚢 Objective
+        </p>
+        <p className="mt-1.5 text-sm leading-relaxed">{overview.objective}</p>
+      </section>
+    </>
+  );
+}
+
+function GuideSectionCard({ section }: { section: GuideSection }) {
+  const tone = TONE[section.tone];
+  const itemClass = "text-[13px] leading-relaxed text-foreground/85";
+  const items = section.items.map((item, i) => (
+    <li key={i}>
+      <RichText text={item} />
+    </li>
+  ));
+  return (
+    <section
+      className={cn(
+        "rounded-xl border border-l-[3px] bg-white/70 p-4 dark:bg-white/[0.04]",
+        tone.edge,
+        section.colSpan === 2 && "sm:col-span-2",
+      )}
+    >
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <span aria-hidden className="text-base leading-none">
+          {section.icon}
+        </span>
+        {section.title}
+      </h3>
+      {section.ordered ? (
+        <ol
+          className={cn(
+            itemClass,
+            "mt-2.5 list-decimal space-y-1.5 pl-5 marker:font-semibold marker:text-muted-foreground",
+          )}
+        >
+          {items}
+        </ol>
+      ) : (
+        <ul
+          className={cn(
+            itemClass,
+            "mt-2.5 list-disc space-y-1.5 pl-5 marker:text-muted-foreground",
+          )}
+        >
+          {items}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PhasesCard({
+  overview,
+}: {
+  overview: NonNullable<GuideDocument["overview"]>;
+}) {
+  return (
+    <section className="rounded-xl border bg-white/70 p-4 sm:col-span-2 dark:bg-white/[0.04]">
+      <h3 className="text-sm font-semibold">{overview.phasesTitle}</h3>
+      <ol className="mt-3 grid gap-3.5 sm:grid-cols-2">
+        {overview.phases.map((phase) => (
+          <li key={phase.step} className="flex gap-3">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold tabular-nums text-primary">
+              {phase.step}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold">{phase.label}</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                {phase.detail}
+              </p>
+              {phase.subnote && (
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground/80">
+                  {phase.subnote}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ShortcutsCard({
+  shortcuts,
+}: {
+  shortcuts: NonNullable<GuideDocument["shortcuts"]>;
+}) {
+  return (
+    <section className="rounded-xl border bg-white/70 p-4 sm:col-span-2 dark:bg-white/[0.04]">
+      <h3 className="text-sm font-semibold">⌨️ Shortcuts</h3>
+      <dl className="mt-3 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+        {shortcuts.map((k) => (
+          <div
+            key={k.keys}
+            className="flex items-center justify-between gap-3 text-[13px]"
+          >
+            <dt className="text-muted-foreground">{k.label}</dt>
+            <dd>
+              <KbdBadge>{k.keys}</KbdBadge>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -401,169 +629,205 @@ export function TutorialModal({
         onOpenChange(v);
       }}
     >
-      <DialogContent className={TUTORIAL_MODAL_CLASS}>
-        <div className="flex min-h-0 flex-col gap-2.5">
-          <DialogHeader className="gap-2">
-            <DialogTitle className="text-base leading-tight pr-8">
+      <DialogContent
+        className={cn(HELP_FRAME_CLASS, "sm:max-w-[36rem] lg:max-w-[44rem]")}
+      >
+        <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+          <header className="shrink-0 px-6 pt-6 pr-14 pb-4 [@media(max-height:540px)]:pt-4 [@media(max-height:540px)]:pb-3">
+            <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase tabular-nums">
+              Step {step + 1} of {total}
+            </p>
+            <DialogTitle className="mt-1.5 text-lg leading-snug font-semibold">
               {s.title}
             </DialogTitle>
             <DialogDescription className="sr-only">
               Tutorial step {step + 1} of {total}: {s.title}
             </DialogDescription>
-            <Progress value={pct} className="h-1.5" />
-          </DialogHeader>
+            <Progress
+              value={pct}
+              className="mt-3.5 h-1 [@media(max-height:540px)]:mt-2.5"
+            />
+          </header>
 
-          <div className="min-h-0 max-h-[calc(86dvh-10rem)] overflow-y-auto overscroll-contain pm-scroll pr-1 text-[13.5px] leading-relaxed text-foreground/90">
-            <div className="space-y-2">
-              {s.paragraphs.map((p, i) => (
-                <p key={i}>
-                  <RichText text={p} />
-                </p>
-              ))}
-            </div>
-
-            {s.subnote && (
-              <p className="mt-2 text-[13px] text-muted-foreground">
-                {s.subnote}
-              </p>
-            )}
-
-            {s.cards && s.cards.length > 0 && (
-              <div
-                className={cn(
-                  "my-3 grid gap-2",
-                  CARD_GRID_CLASSES[s.cardColumns ?? 2],
-                )}
-              >
-                {s.cards.map((card, i) =>
-                  card.icon ? (
-                    <div
-                      key={i}
+          <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 px-6 lg:grid-cols-[12.5rem_minmax(0,1fr)]">
+            <nav
+              aria-label="Tutorial steps"
+              className="hidden min-h-0 flex-col gap-0.5 overflow-y-auto pb-5 lg:flex"
+            >
+              {steps.map((st, i) => {
+                const active = i === step;
+                const done = i < step;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    aria-current={active ? "step" : undefined}
+                    onClick={() => setStep(i)}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors",
+                      active
+                        ? "bg-primary/10 font-semibold text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span
                       className={cn(
-                        "rounded-[6px] p-2.5 text-center text-neutral-900 dark:text-foreground",
-                        TUTORIAL_CENTER_CARD[card.tone],
+                        "grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums",
+                        active
+                          ? "bg-primary text-primary-foreground"
+                          : done
+                            ? "bg-primary/20 text-primary"
+                            : "bg-muted text-muted-foreground",
                       )}
                     >
-                      <div className="mb-1 text-[22px] leading-none">
-                        {card.icon}
-                      </div>
-                      <div className="text-[13.5px] font-bold">
-                        {card.title}
-                      </div>
-                      <div className="mt-0.5 text-[12px] text-[#444] dark:text-foreground/75">
-                        {card.body}
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      key={i}
-                      className={cn(
-                        "rounded-[6px] p-2.5 text-neutral-900 dark:text-foreground",
-                        TUTORIAL_PHASE_CARD[card.tone],
-                      )}
-                    >
-                      <div className="text-[13px] font-bold leading-snug">
-                        {card.title}
-                      </div>
-                      <div className="mt-0.5 text-[12px] leading-snug text-[#444] dark:text-foreground/75">
-                        {card.body}
-                      </div>
-                    </div>
-                  ),
-                )}
-              </div>
-            )}
+                      {i + 1}
+                    </span>
+                    <span className="truncate">{st.shortTitle}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-            {s.bullets && s.bullets.length > 0 && (
-              <ul className="mt-2 list-disc pl-[18px] text-[13.5px] leading-[1.85] space-y-0.5">
-                {s.bullets.map((b, i) => (
-                  <li key={i}>
-                    <RichText text={b} />
-                  </li>
-                ))}
-                {s.kbdHint && (
-                  <li>
-                    <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
-                  </li>
-                )}
-              </ul>
-            )}
-
-            {s.callout && (
-              <div
-                className={cn(
-                  s.callout.tone === "emerald" ? "mt-3.5" : "my-2.5",
-                  CALLOUT_STYLES[s.callout.tone],
-                )}
-              >
-                {s.callout.body.split("\n").map((line, i) => (
-                  <div key={i}>
-                    <RichText text={line} />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {s.closingParagraphs && s.closingParagraphs.length > 0 && (
-              <div className="mt-2.5 space-y-2 text-[13px] leading-relaxed text-foreground/90">
-                {s.closingParagraphs.map((p, i) => (
+            <div className="pm-scroll min-h-0 overflow-y-auto overscroll-contain pt-1 pr-2 pb-5 [@media(max-height:540px)]:pb-3">
+              <div className="space-y-3.5 text-sm leading-[1.65] text-foreground/90">
+                {s.paragraphs.map((p, i) => (
                   <p key={i}>
                     <RichText text={p} />
                   </p>
                 ))}
+
+                {s.subnote && (
+                  <p className="text-[13px] text-muted-foreground">
+                    {s.subnote}
+                  </p>
+                )}
+
+                {s.cards && s.cards.length > 0 && (
+                  <div
+                    className={cn(
+                      "grid gap-2.5",
+                      CARD_GRID_CLASSES[s.cardColumns ?? 2],
+                    )}
+                  >
+                    {s.cards.map((card, i) =>
+                      card.icon ? (
+                        <div
+                          key={i}
+                          className={cn(
+                            "rounded-xl px-3 py-3.5 text-center",
+                            TONE[card.tone].tint,
+                          )}
+                        >
+                          <div className="text-[22px] leading-none">
+                            {card.icon}
+                          </div>
+                          <p className="mt-2 text-[13px] font-semibold">
+                            {card.title}
+                          </p>
+                          <p className="mt-1 text-[13px] leading-relaxed text-foreground/75">
+                            {card.body}
+                          </p>
+                        </div>
+                      ) : (
+                        <div
+                          key={i}
+                          className={cn(
+                            "rounded-xl border-l-[3px] px-3.5 py-3",
+                            TONE[card.tone].edge,
+                            TONE[card.tone].tint,
+                          )}
+                        >
+                          <p className="text-[13px] font-semibold">
+                            {card.title}
+                          </p>
+                          <p className="mt-1 text-[13px] leading-relaxed text-foreground/75">
+                            {card.body}
+                          </p>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                )}
+
+                {s.bullets && s.bullets.length > 0 && (
+                  <ul className="list-disc space-y-1.5 pl-5 marker:text-muted-foreground">
+                    {s.bullets.map((b, i) => (
+                      <li key={i}>
+                        <RichText text={b} />
+                      </li>
+                    ))}
+                    {s.kbdHint && (
+                      <li>
+                        <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
+                      </li>
+                    )}
+                  </ul>
+                )}
+
+                {s.callout && (
+                  <div className={CALLOUT_STYLES[s.callout.tone]}>
+                    {s.callout.body.split("\n").map((line, i) => (
+                      <div key={i}>
+                        <RichText text={line} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {s.closingParagraphs && s.closingParagraphs.length > 0 && (
+                  <div className="space-y-2.5">
+                    {s.closingParagraphs.map((p, i) => (
+                      <p key={i}>
+                        <RichText text={p} />
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {!s.bullets && s.kbdHint && (
+                  <p className="text-xs text-muted-foreground">
+                    <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
+                  </p>
+                )}
               </div>
-            )}
-
-            {!s.bullets && s.kbdHint && (
-              <p className="mt-1.5 text-[12px] text-muted-foreground">
-                <KbdText text={s.kbdHint.text} keys={s.kbdHint.keys} />
-              </p>
-            )}
+            </div>
           </div>
 
-          <div>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-2.5 border-t">
+          <footer className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t px-6 py-3.5 [@media(max-height:540px)]:py-2.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="justify-self-start"
+              disabled={step === 0}
+              onClick={() => setStep((cur) => Math.max(0, cur - 1))}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Back
+            </Button>
+            <button
+              type="button"
+              onClick={close}
+              className="cursor-pointer justify-self-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              Skip tutorial
+            </button>
+            {isLast ? (
               <Button
-                variant="outline"
                 size="sm"
-                className="justify-self-start"
-                disabled={step === 0}
-                onClick={() => setStep((cur) => Math.max(0, cur - 1))}
-              >
-                <ChevronLeft className="h-3.5 w-3.5" /> Back
-              </Button>
-              <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
-                {step + 1} of {total}
-              </span>
-              {isLast ? (
-                <Button
-                  size="sm"
-                  className="justify-self-end pm-grad-primary text-white"
-                  onClick={close}
-                >
-                  🚢 Set Sail!
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  className="justify-self-end pm-grad-primary text-white"
-                  onClick={() => setStep((cur) => cur + 1)}
-                >
-                  Continue <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              )}
-            </div>
-
-            <div className="text-center mt-1.5">
-              <button
-                type="button"
+                className="justify-self-end pm-grad-primary text-white"
                 onClick={close}
-                className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2 cursor-pointer"
               >
-                Skip tutorial
-              </button>
-            </div>
-          </div>
+                🚢 Set Sail!
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                className="justify-self-end pm-grad-primary text-white"
+                onClick={() => setStep((cur) => cur + 1)}
+              >
+                Continue <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </footer>
         </div>
       </DialogContent>
     </Dialog>
